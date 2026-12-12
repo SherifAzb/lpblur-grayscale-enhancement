@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -115,6 +116,35 @@ def main() -> None:
                     p.font.color.rgb = NAVY
         return t
 
+    def cards(s, items, top=1.62, left=0.7, cw=5.85, ch=1.98, gap=0.28):
+        """2x2 answer cards: (question, answer, supporting number)."""
+        for i, (q, a, n) in enumerate(items):
+            x = left + (i % 2) * (cw + gap)
+            y = top + (i // 2) * (ch + gap)
+            box = s.shapes.add_shape(5, Inches(x), Inches(y), Inches(cw), Inches(ch))
+            box.fill.solid(); box.fill.fore_color.rgb = LIGHT
+            box.line.color.rgb = RGBColor(0xD3, 0xDD, 0xE8); box.line.width = Pt(1)
+            box.shadow.inherit = False
+            tf = box.text_frame
+            tf.word_wrap = True
+            tf.vertical_anchor = MSO_ANCHOR.TOP
+            tf.margin_left = Inches(0.22); tf.margin_right = Inches(0.22)
+            tf.margin_top = Inches(0.16); tf.margin_bottom = Inches(0.12)
+            p1 = tf.paragraphs[0]
+            p1.text = q
+            p1.alignment = PP_ALIGN.LEFT
+            p1.font.size = Pt(14.5); p1.font.bold = True; p1.font.color.rgb = NAVY
+            p1.space_after = Pt(6)
+            p2 = tf.add_paragraph()
+            p2.text = a
+            p2.alignment = PP_ALIGN.LEFT
+            p2.font.size = Pt(12.5); p2.font.color.rgb = RGBColor(0x1F, 0x2A, 0x37)
+            p2.space_after = Pt(6)
+            p3 = tf.add_paragraph()
+            p3.text = n
+            p3.alignment = PP_ALIGN.LEFT
+            p3.font.size = Pt(11); p3.font.color.rgb = GREY
+
     def pic(s, path, left, top, width=None, height=None):
         if width:
             s.shapes.add_picture(str(path), Inches(left), Inches(top), width=Inches(width))
@@ -170,7 +200,7 @@ def main() -> None:
         "Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601), the same function for blurred image and reference.",
         f"Working subset: 600 pairs drawn in ten blur-severity strata - {C.N_TUNING} tuning + {C.N_TEST} test.",
         f"It matches the whole release on every statistic: blurred PSNR {np.mean([float(r['blur_psnr']) for r in sub]):.2f} dB vs {np.mean([float(r['blur_psnr']) for r in allrows]):.2f} dB, SSIM {np.mean([float(r['blur_ssim']) for r in sub]):.4f} vs {np.mean([float(r['blur_ssim']) for r in allrows]):.4f}.",
-        "Gradient energy: 3271 in the reference, 1086 in the blurred image - roughly two thirds of the edge content is gone before any method runs.",
+        "Gradient energy: 3243 in the reference, 1092 in the blurred image - roughly two thirds of the edge content is gone before any method runs.",
     ], top=1.6, size=16)
     pic(s, C.FIGURES / "fig01_dataset_pairs.png", 0.7, 4.35, width=11.9)
 
@@ -268,13 +298,21 @@ def main() -> None:
     ], top=5.15, size=12.5, height=2.2)
 
     # 15 four questions
-    s = slide("The four questions, answered", "From the numbers in the tables")
-    bullets(s, [
-        "Character visibility: CLAHE among enhancement-only (edge energy 1092 to 2012); Wiener with the blind PSF among restoration (3104, close to the reference's 3271).",
-        "Low illumination: gamma correction, the least damaging tone operator - within 0.1 dB of the untouched input once tone is matched. Retinex is worst despite targeting illumination directly.",
-        "Blur without excessive noise: Wiener with the blind PSF is the best point on the curve. Richardson-Lucy buys more edge energy than the reference has, which is ringing.",
-        "Edge preservation: median and median+unsharp preserve structure best; Richardson-Lucy worst, because its halos sit where the character edges are.",
-    ], top=1.6, size=15.5)
+    s = slide("The four questions, answered", "Each question in the assignment, and what the numbers pick")
+    cards(s, [
+        ("1. Which method makes characters most visible?",
+         "CLAHE among the enhancement-only methods: edge energy 1092 to 2012. Wiener with the blind PSF among the restoration methods: 3104, against 3243 in the sharp reference.",
+         "Both pay for it: CLAHE -2.98 dB, Wiener -1.55 dB."),
+        ("2. Which method for a dark plate?",
+         "Gamma correction, the least damaging tone operator: within 0.1 dB of the untouched input once brightness is matched.",
+         "Retinex is worst despite targeting light directly, at -10.44 dB."),
+        ("3. Which method for blur without much noise?",
+         "Wiener with the blind PSF is the best point on the trade-off curve: it puts the edge energy back and keeps 21.33 dB.",
+         "Richardson-Lucy recovers more edge energy than the reference has (7520). That is ringing."),
+        ("4. Which method preserves edges?",
+         "Median and median+unsharp keep structure best, which is why their PSNR sits just above the input.",
+         "Richardson-Lucy is worst: its halos land on the character edges."),
+    ])
 
     # 16 conclusions
     s = slide("Conclusions", "What this project actually established")
