@@ -31,13 +31,19 @@ jobs:
           for f in assets/*.b64; do
             name=$(basename "$f" .b64)
             dest=$(printf '%s' "$name" | sed 's|__|/|g')
+            if [ -s "$dest" ]; then
+              echo "keep $dest (already present)"
+              continue
+            fi
             mkdir -p "$(dirname "$dest")"
-            if base64 -d "$f" > "$dest" 2>/dev/null && [ -s "$dest" ]; then
+            tmp="$dest.part"
+            if base64 -d "$f" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+              mv "$tmp" "$dest"
               echo "ok   $dest  $(wc -c < "$dest") bytes"
               ok=$((ok+1))
             else
               echo "skip $f (could not decode)"
-              rm -f "$dest"
+              rm -f "$tmp"
               bad=$((bad+1))
             fi
           done
