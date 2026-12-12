@@ -395,13 +395,13 @@ which is why the tone operators look worse than they feel.
 **MSE** is the squared pixel error the other two are built from. Lower is better.
 
 **Edge energy** is how much sharp detail the image carries. The sharp references average
-the 500 test plates, the blurred inputs 1092, so roughly two thirds of the edge content is gone before
+3243 on the 500 test plates, the blurred inputs 1092, so roughly two thirds of the edge content is gone before
 any method runs.
 
 The honest conclusion of the project: no classical method here beats the blurred input on
 PSNR or SSIM, because real motion blur with a different kernel per image is a convolution
 and a tone curve cannot undo a convolution. Wiener deconvolution with a blind per-image
-PSF does put the edge energy back (3104 against the reference's 3271), and it pays for
+PSF does put the edge energy back (3104 against the reference's 3243), and it pays for
 that with ringing and about 1.5 dB. The full argument, with tables and figures, is in
 `report/report.pdf`.
             """
