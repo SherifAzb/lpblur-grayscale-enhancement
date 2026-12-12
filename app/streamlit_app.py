@@ -41,6 +41,14 @@ MUTED = "#4a5568"
 # A curated default set: the ones that actually show something different.
 DEFAULT_METHODS = ["clahe", "gamma", "unsharp", "wiener", "wiener_blind", "rl_blind"]
 
+# Readable plates first, near-black ones last, so the first thing a visitor sees
+# is a plate whose sharp reference can actually be read.
+SAMPLE_ORDER = [
+    "grab6536.png", "grab6430.png", "grab6374.png", "grab8114.png", "grab4470.png",
+    "grab8401.png", "grab9801.png", "grab6036.png", "grab1080.png", "grab2376.png",
+    "grab10242.png", "grab3362.png",
+]
+
 st.set_page_config(
     page_title="LPBlur enhancement lab",
     page_icon=str(ICON_PATH) if ICON_PATH.exists() else None,
@@ -95,7 +103,9 @@ def load_psfs() -> dict:
 def sample_list() -> list:
     if not SAMPLE_DIR.exists():
         return []
-    return sorted(p.name for p in SAMPLE_DIR.glob("*.png") if not p.name.endswith("_sharp.png"))
+    found = [p.name for p in SAMPLE_DIR.glob("*.png") if not p.name.endswith("_sharp.png")]
+    rank = {n: i for i, n in enumerate(SAMPLE_ORDER)}
+    return sorted(found, key=lambda n: (rank.get(n, len(rank)), n))
 
 
 @st.cache_data(show_spinner=False)
@@ -212,18 +222,33 @@ def main() -> None:
                 rows = [{"Method": "Blurred input", **measure(sharp, blur)}]
                 for m in chosen:
                     rows.append({"Method": METHODS[m]["label"], **measure(sharp, results[m])})
-                df = pd.DataFrame(rows)
-                best = df.iloc[1:]["SSIM"].idxmax() if len(df) > 1 else None
-                st.dataframe(df, hide_index=True, width="stretch",
-                             height=min(420, 40 + 35 * len(df)))
+                df = pd.DataFrame(rows)[["Method", "PSNR (dB)", "SSIM", "Edge energy"]]
+                best = int(df.iloc[1:]["SSIM"].idxmax()) if len(df) > 1 else None
+                st.dataframe(
+                    df, hide_index=True, width="stretch",
+                    height=min(420, 40 + 35 * len(df)),
+                    column_config={
+                        "Method": st.column_config.TextColumn(width="medium"),
+                        "PSNR (dB)": st.column_config.NumberColumn(format="%.2f"),
+                        "SSIM": st.column_config.NumberColumn(format="%.4f"),
+                        "Edge energy": st.column_config.NumberColumn(format="%d"),
+                    },
+                )
                 if best is not None:
-                    st.markdown(
-                        f'<span class="pill">Best structure</span> '
-                        f'<span class="note">{df.loc[best, "Method"]} keeps the most structure by '
-                        f'SSIM, at {df.loc[best, "SSIM"]:.4f} against '
-                        f'{df.loc[0, "SSIM"]:.4f} for the blurred input.</span>',
-                        unsafe_allow_html=True,
-                    )
+                    b_ssim, in_ssim = df.loc[best, "SSIM"], df.loc[0, "SSIM"]
+                    if b_ssim > in_ssim + 5e-5:
+                        msg = (f'<span class="pill">Best structure</span> '
+                               f'<span class="note">{df.loc[best, "Method"]} keeps the most '
+                               f'structure here, SSIM {b_ssim:.4f} against {in_ssim:.4f} for the '
+                               f'blurred input.</span>')
+                    else:
+                        msg = (f'<span class="pill">Nothing beats the input</span> '
+                               f'<span class="note">The blurred input already scores SSIM '
+                               f'{in_ssim:.4f} on this plate; the closest method is '
+                               f'{df.loc[best, "Method"]} at {b_ssim:.4f}. Blur costs little in '
+                               f'pixel terms here, which is why the project also tracks edge '
+                               f'energy.</span>')
+                    st.markdown(msg, unsafe_allow_html=True)
             else:
                 st.markdown('<div class="note">Metrics need a reference image, so they appear '
                             'for the bundled plates only.</div>', unsafe_allow_html=True)
@@ -231,6 +256,9 @@ def main() -> None:
         st.markdown("---")
         st.markdown('<div class="eyebrow">Every method, same plate</div>', unsafe_allow_html=True)
         cols = st.columns(3)
+        best_m = None
+        if sharp is not None and chosen:
+            best_m = max(chosen, key=lambda m: ssim(sharp, results[m]))
         for i, m in enumerate(chosen):
             img = results[m]
             if zoom > 1.0:
@@ -241,7 +269,7 @@ def main() -> None:
             cap = (f"PSNR {psnr(sharp, results[m]):.2f} dB · SSIM {ssim(sharp, results[m]):.4f}"
                    if sharp is not None else f"Edge energy {gradient_energy(results[m]):.0f}")
             with cols[i % 3]:
-                card(METHODS[m]["label"], img, cap)
+                card(METHODS[m]["label"], img, cap, best=(m == best_m))
 
     with tab_metrics:
         st.markdown('<div class="eyebrow">All thirteen methods, 500 test plates</div>',
