@@ -292,7 +292,7 @@ def main() -> None:
                 df, hide_index=True, width="stretch",
                 height=min(420, 40 + 35 * len(df)),
                 column_config={
-                    "Method": st.column_config.TextColumn(width="large"),
+                    "Method": st.column_config.TextColumn(width="medium"),
                     "PSNR (dB)": st.column_config.NumberColumn(format="%.2f"),
                     "SSIM": st.column_config.NumberColumn(format="%.4f"),
                     "Edge energy": st.column_config.NumberColumn(format="%d"),
