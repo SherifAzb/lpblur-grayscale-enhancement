@@ -1,0 +1,17 @@
+# Raw dataset and derived images are reproducible; see scripts/00_download_data.py
+data/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build intermediates
+report/report.html
