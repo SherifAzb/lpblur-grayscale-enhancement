@@ -50,7 +50,7 @@ def main() -> None:
     ocr = rd(C.METRICS / "ocr_metrics.csv")
     bp = agg(test, "blurred", "psnr")
     bs = agg(test, "blurred", "ssim")
-    sharp_ge = float(np.mean([float(r["ge_sharp"]) for r in sub]))
+    sharp_ge = float(np.mean([float(r["ge_sharp"]) for r in sub if r["split"] == "test"]))
 
     prs = Presentation()
     prs.slide_width = Inches(13.333)
@@ -214,10 +214,10 @@ def main() -> None:
           rows, top=1.5, height=5.5, col_w=[3.1, 1, 1, 1, 1.5, 1.2], fsize=9.5)
 
     # 9 headline finding
-    s = slide("The headline finding", "No method beats the blurred input on PSNR or SSIM")
+    s = slide("The headline finding", "No method here is useful deblurring")
     bullets(s, [
         f"Blurred input: {bp:.2f} dB, SSIM {bs:.4f}.",
-        f"Best method: a Gaussian filter at {agg(test,'gaussian','psnr'):.2f} dB and {agg(test,'gaussian','ssim'):.4f} - a fraction of a decibel, and it removes edge structure rather than restoring it.",
+        f"Two smoothing filters edge above it: Gaussian {agg(test,'gaussian','psnr'):.2f} dB / {agg(test,'gaussian','ssim'):.4f} and median {agg(test,'median','psnr'):.2f} dB / {agg(test,'median','ssim'):.4f}. That is 0.02-0.04 dB and 0.003-0.005 SSIM, won by removing fine texture, and both lower edge energy.",
         f"Deconvolution recovers edge energy almost exactly: {agg(test,'wiener_blind','grad_energy'):.0f} against the reference's {sharp_ge:.0f} - but costs {bp-agg(test,'wiener_blind','psnr'):.2f} dB.",
         "Richardson-Lucy overshoots the reference's edge energy by more than 2x. That is ringing, not recovered detail.",
         "Real motion blur with a per-image kernel is a convolution. A tone curve cannot undo a convolution.",
@@ -279,7 +279,7 @@ def main() -> None:
     # 16 conclusions
     s = slide("Conclusions", "What this project actually established")
     bullets(s, [
-        "Classical grayscale enhancement does not restore these plates. Thirteen variants, honest tuning, and no method beats the blurred input on PSNR or SSIM.",
+        "Classical grayscale enhancement does not restore these plates. Thirteen variants, honest tuning. Only two smoothing filters edge above the blurred input, by 0.02-0.04 dB, and that gain is texture removal, not recovered characters.",
         "The blur is the reason, and it is measurable: two thirds of the edge energy is gone before any method runs.",
         "Deconvolution does the right kind of work and still loses the metric. That trade - structure for pixel accuracy - is the real content of the project.",
         "Most of the apparent damage from tone operators is tone. Any evaluation that reports raw PSNR only is measuring brightness.",

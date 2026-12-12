@@ -11,10 +11,13 @@ on a held-out split and frozen before the test split was touched.
 
 ## The result, up front
 
-**No method in this set improves PSNR or SSIM over the blurred input.** The blurred input
-already scores 22.88 dB and 0.7049 SSIM against its own sharp reference; the best method,
-a plain Gaussian filter, reaches 22.92 dB and 0.7102. That is not a bug in the pipeline, it
-is the finding, and the project measures why.
+**No classical method here is useful deblurring.** Two smoothing filters land marginally above
+the blurred input, Gaussian at 22.92 dB and 0.7102 SSIM and median at 22.90 dB and 0.7080,
+against 22.88 dB and 0.7049 for the input: a gain of 0.02 to 0.04 dB and 0.003 to 0.005 SSIM.
+It is real and repeatable, but it comes from removing fine texture, not from recovering
+characters, and both filters lower edge energy (879 and 1028 against 1092). Every method that
+attempts deblurring or tone work loses ground. That is the finding, and the project measures
+why.
 
 Mean over the 500-pair test split:
 

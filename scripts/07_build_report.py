@@ -59,7 +59,7 @@ def main() -> None:
     bs = agg(test, "blurred", "ssim")[0]
     be = agg(test, "blurred", "mse")[0]
     bp_aff = agg(tone, "blurred", "psnr_affine")[0]
-    sharp_ge = float(np.mean([float(r["ge_sharp"]) for r in sub]))
+    sharp_ge = float(np.mean([float(r["ge_sharp"]) for r in sub if r["split"] == "test"]))
     blur_ge = agg(test, "blurred", "grad_energy")[0]
 
     def cm(method, key, c):
@@ -91,10 +91,16 @@ def main() -> None:
       f"parameter is chosen on a {C.N_TUNING}-pair tuning split and then frozen, so the "
       f"{n_test}-pair test split is never used for tuning.")
     A("")
-    A(f"The central result is negative and specific: no method in this set improves PSNR or "
-      f"SSIM over the blurred input. The blurred input already scores {bp:.2f} dB and "
-      f"{bs:.4f} SSIM, and the best method, a plain Gaussian filter, reaches "
-      f"{agg(test,'gaussian','psnr')[0]:.2f} dB and {agg(test,'gaussian','ssim')[0]:.4f}. The "
+    A(f"The central result is negative and specific: no classical method here is useful "
+      f"deblurring. Two smoothing filters land marginally above the blurred input, Gaussian at "
+      f"{agg(test,'gaussian','psnr')[0]:.2f} dB and {agg(test,'gaussian','ssim')[0]:.4f} SSIM "
+      f"and median at {agg(test,'median','psnr')[0]:.2f} dB and "
+      f"{agg(test,'median','ssim')[0]:.4f}, against {bp:.2f} dB and {bs:.4f} for the input: a "
+      f"gain of 0.02 to 0.04 dB and 0.003 to 0.005 SSIM that comes from removing fine texture "
+      f"rather than from recovering characters, and both filters lower edge energy to "
+      f"{agg(test,'gaussian','grad_energy')[0]:.0f} and "
+      f"{agg(test,'median','grad_energy')[0]:.0f} against {blur_ge:.0f}. Every method that "
+      f"attempts deblurring or tone work loses ground. The "
       f"reason is measurable: LPBlur contains real motion blur with a different kernel in "
       f"almost every image, and no global tone curve or sharpening operator inverts that. "
       f"Blind deconvolution comes closest in the sense that matters for recognition - it "
@@ -626,8 +632,10 @@ def main() -> None:
     A("## 8. Conclusions")
     A("")
     A("1. **Classical grayscale enhancement does not restore these plates.** Thirteen variants, "
-      "parameters tuned on a held-out split, and none of them beats the blurred input on PSNR "
-      "or SSIM except by the fraction of a decibel a mild Gaussian gains by smoothing.")
+      "parameters tuned on a held-out split. Only two smoothing filters land marginally above "
+      "the blurred input, by 0.02 to 0.04 dB and 0.003 to 0.005 SSIM, and that gain comes from "
+      "removing fine texture: both lower edge energy, and neither makes a plate readable. "
+      "Every method that attempts deblurring or tone work loses ground.")
     A(f"2. **The blur is the reason, and it is measurable.** Gradient energy falls from "
       f"{sharp_ge:.0f} to {blur_ge:.0f} before any method runs. Real motion blur with a "
       f"per-image kernel is a convolution; a tone curve cannot undo a convolution.")

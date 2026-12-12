@@ -263,11 +263,15 @@ def main() -> None:
                     unsafe_allow_html=True,
                 )
                 in_psnr = df.loc[0, "PSNR (dB)"]
-                psnr_clause = (
-                    "no method beats the blurred input's PSNR"
-                    if df.loc[best_psnr, "PSNR (dB)"] <= in_psnr + 1e-9 else
-                    f'{df.loc[best_psnr, "Method"]} has the best PSNR'
-                )
+                best_p = df.loc[best_psnr, "PSNR (dB)"]
+                if best_p <= in_psnr + 1e-9:
+                    psnr_clause = "no method beats the blurred input's PSNR"
+                elif best_p - in_psnr < 0.1:
+                    psnr_clause = (f'{df.loc[best_psnr, "Method"]} edges the input by '
+                                   f'{best_p - in_psnr:.2f} dB, which is smoothing, not '
+                                   f'deblurring')
+                else:
+                    psnr_clause = f'{df.loc[best_psnr, "Method"]} has the best PSNR'
                 st.markdown(
                     f'<div class="note" style="margin-top:.2rem">On this plate {psnr_clause} '
                     f'({df.loc[best_psnr, "PSNR (dB)"]:.2f} dB against {in_psnr:.2f} for the '
@@ -283,9 +287,10 @@ def main() -> None:
                     msg = (f'<span class="pill">Best structure</span> '
                            f'<span class="note">{df.loc[best_ssim, "Method"]} keeps the most '
                            f'structure here, SSIM {b_ssim:.4f} against {in_ssim:.4f} for the '
-                           f'blurred input.</span>')
+                           f'blurred input, a {b_ssim - in_ssim:.4f} gain that is too small to '
+                           f'make a plate readable.</span>')
                 else:
-                    msg = (f'<span class="pill">Nothing beats the input</span> '
+                    msg = (f'<span class="pill">No gain over the input</span> '
                            f'<span class="note">The blurred input already scores SSIM '
                            f'{in_ssim:.4f} on this plate; the closest method is '
                            f'{df.loc[best_ssim, "Method"]} at {b_ssim:.4f}. Blur costs little in '
@@ -377,10 +382,10 @@ def main() -> None:
             st.markdown(
                 f'<div class="note"><span class="pill">Highest PSNR</span> '
                 f'{top["Method"]} at {top["PSNR (dB)"]:.2f} dB, the dashed line is the blurred '
-                f'input at {blur_psnr:.2f} dB. Almost nothing clears that line: the metrics '
-                f'reward staying close to the reference pixel by pixel, and blur already is. '
-                f'Edge energy is the other axis, and it is where deconvolution shows its '
-                f'work.</div>',
+                f'input at {blur_psnr:.2f} dB. Two smoothing filters clear that line by 0.02 to '
+                f'0.04 dB, which is texture removal, not deblurring; every method that '
+                f'attempts deblurring or tone work sits below it. Edge energy is the other '
+                f'axis, and it is where deconvolution shows its work.</div>',
                 unsafe_allow_html=True,
             )
 
@@ -398,9 +403,13 @@ which is why the tone operators look worse than they feel.
 3243 on the 500 test plates, the blurred inputs 1092, so roughly two thirds of the edge content is gone before
 any method runs.
 
-The honest conclusion of the project: no classical method here beats the blurred input on
-PSNR or SSIM, because real motion blur with a different kernel per image is a convolution
-and a tone curve cannot undo a convolution. Wiener deconvolution with a blind per-image
+The honest conclusion of the project: no classical method here is useful deblurring. Two
+smoothing filters land marginally above the blurred input (Gaussian 22.92 dB / 0.7102, median
+22.90 dB / 0.7080, against 22.88 dB / 0.7049), a gain of 0.02 to 0.04 dB and 0.003 to 0.005
+SSIM that comes from removing fine texture rather than from recovering characters, and both
+lower edge energy (879 and 1028 against 1092). Every method that attempts deblurring or tone
+work loses ground, because real motion blur with a different kernel per image is a
+convolution and a tone curve cannot undo a convolution. Wiener deconvolution with a blind per-image
 PSF does put the edge energy back (3104 against the reference's 3243), and it pays for
 that with ringing and about 1.5 dB. The full argument, with tables and figures, is in
 `report/report.pdf`.

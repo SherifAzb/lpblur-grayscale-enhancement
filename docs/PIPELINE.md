@@ -16,8 +16,10 @@ dataset. We convert both to greyscale with the same luminance formula, apply
 thirteen classical enhancement and restoration methods to the blurred one, and
 measure how close each result gets to the sharp reference using PSNR, SSIM and
 MSE. We also measure how much edge structure each method carries, and whether an
-OCR engine can read the result. The headline result is that no classical method
-beats the blurred input on the full-reference metrics, and the project explains
+OCR engine can read the result. The headline result is that no classical method here
+is useful deblurring: only two smoothing filters land marginally above the blurred input
+(0.02-0.04 dB, by removing fine texture), and every method that attempts deblurring or tone
+work loses ground. The project explains
 why with measurements rather than opinion.
 
 ---
