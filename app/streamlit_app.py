@@ -76,6 +76,14 @@ st.markdown(
       .pill {{ display:inline-block; background:#e6effa; color:{NAVY}; border-radius: 999px;
                padding: .1rem .5rem; font-size:.66rem; font-weight:600; letter-spacing:.02em; }}
       .note {{ font-size:.8rem; color:{MUTED}; }}
+      .stats {{ display: flex; flex-wrap: wrap; gap: .55rem; margin: .1rem 0 .2rem 0; }}
+      .stat {{ flex: 1 1 8.5rem; min-width: 0; background: #ffffff; border: 1px solid #e2e8f0;
+               border-radius: 10px; padding: .5rem .6rem; }}
+      .stat .k {{ font-size: .6rem; text-transform: uppercase; letter-spacing: .1em;
+                  color: {MUTED}; font-weight: 600; }}
+      .stat .v {{ font-size: 1.3rem; font-weight: 650; color: {INK}; line-height: 1.25;
+                  font-variant-numeric: tabular-nums; white-space: nowrap; }}
+      .stat .d {{ font-size: .66rem; color: {BLUE}; font-variant-numeric: tabular-nums; }}
       div[data-testid="stSidebar"] {{ background: #ffffff; border-right: 1px solid #e2e8f0; }}
     </style>
     """,
@@ -227,13 +235,22 @@ def main() -> None:
                 best_ssim = int(df.iloc[1:]["SSIM"].idxmax())
                 best_edge = int(df.iloc[1:]["Edge energy"].idxmax())
                 ref_edge = gradient_energy(sharp)
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Best PSNR", f"{df.loc[best_psnr, 'PSNR (dB)']:.2f} dB",
-                          f"{df.loc[best_psnr, 'PSNR (dB)'] - df.loc[0, 'PSNR (dB)']:+.2f} vs input")
-                c2.metric("Best SSIM", f"{df.loc[best_ssim, 'SSIM']:.4f}",
-                          f"{df.loc[best_ssim, 'SSIM'] - df.loc[0, 'SSIM']:+.4f} vs input")
-                c3.metric("Most edge energy", f"{df.loc[best_edge, 'Edge energy']:,.0f}",
-                          f"reference {ref_edge:,.0f}", delta_color="off")
+                st.markdown(
+                    f'<div class="stats">'
+                    f'<div class="stat"><div class="k">Best PSNR</div>'
+                    f'<div class="v">{df.loc[best_psnr, "PSNR (dB)"]:.2f} dB</div>'
+                    f'<div class="d">{df.loc[best_psnr, "PSNR (dB)"] - df.loc[0, "PSNR (dB)"]:+.2f}'
+                    f' vs input</div></div>'
+                    f'<div class="stat"><div class="k">Best SSIM</div>'
+                    f'<div class="v">{df.loc[best_ssim, "SSIM"]:.4f}</div>'
+                    f'<div class="d">{df.loc[best_ssim, "SSIM"] - df.loc[0, "SSIM"]:+.4f}'
+                    f' vs input</div></div>'
+                    f'<div class="stat"><div class="k">Most edge energy</div>'
+                    f'<div class="v">{df.loc[best_edge, "Edge energy"]:,.0f}</div>'
+                    f'<div class="d">reference {ref_edge:,.0f}</div></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
                 in_psnr = df.loc[0, "PSNR (dB)"]
                 psnr_clause = (
                     "no method beats the blurred input's PSNR"
