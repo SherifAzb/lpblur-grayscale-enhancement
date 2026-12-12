@@ -217,41 +217,70 @@ def main() -> None:
                 st.image(blur, clamp=True, width="stretch")
                 st.caption("Uploaded image: there is no reference, so only the outputs are shown.")
         with right:
-            st.markdown('<div class="eyebrow">What each method did</div>', unsafe_allow_html=True)
+            st.markdown('<div class="eyebrow">Quick read</div>', unsafe_allow_html=True)
             if sharp is not None:
                 rows = [{"Method": "Blurred input", **measure(sharp, blur)}]
                 for m in chosen:
                     rows.append({"Method": METHODS[m]["label"], **measure(sharp, results[m])})
                 df = pd.DataFrame(rows)[["Method", "PSNR (dB)", "SSIM", "Edge energy"]]
-                best = int(df.iloc[1:]["SSIM"].idxmax()) if len(df) > 1 else None
-                st.dataframe(
-                    df, hide_index=True, width="stretch",
-                    height=min(420, 40 + 35 * len(df)),
-                    column_config={
-                        "Method": st.column_config.TextColumn(width="medium"),
-                        "PSNR (dB)": st.column_config.NumberColumn(format="%.2f"),
-                        "SSIM": st.column_config.NumberColumn(format="%.4f"),
-                        "Edge energy": st.column_config.NumberColumn(format="%d"),
-                    },
+                best_psnr = int(df.iloc[1:]["PSNR (dB)"].idxmax())
+                best_ssim = int(df.iloc[1:]["SSIM"].idxmax())
+                best_edge = int(df.iloc[1:]["Edge energy"].idxmax())
+                ref_edge = gradient_energy(sharp)
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Best PSNR", f"{df.loc[best_psnr, 'PSNR (dB)']:.2f} dB",
+                          f"{df.loc[best_psnr, 'PSNR (dB)'] - df.loc[0, 'PSNR (dB)']:+.2f} vs input")
+                c2.metric("Best SSIM", f"{df.loc[best_ssim, 'SSIM']:.4f}",
+                          f"{df.loc[best_ssim, 'SSIM'] - df.loc[0, 'SSIM']:+.4f} vs input")
+                c3.metric("Most edge energy", f"{df.loc[best_edge, 'Edge energy']:,.0f}",
+                          f"reference {ref_edge:,.0f}", delta_color="off")
+                in_psnr = df.loc[0, "PSNR (dB)"]
+                psnr_clause = (
+                    "no method beats the blurred input's PSNR"
+                    if df.loc[best_psnr, "PSNR (dB)"] <= in_psnr + 1e-9 else
+                    f'{df.loc[best_psnr, "Method"]} has the best PSNR'
                 )
-                if best is not None:
-                    b_ssim, in_ssim = df.loc[best, "SSIM"], df.loc[0, "SSIM"]
-                    if b_ssim > in_ssim + 5e-5:
-                        msg = (f'<span class="pill">Best structure</span> '
-                               f'<span class="note">{df.loc[best, "Method"]} keeps the most '
-                               f'structure here, SSIM {b_ssim:.4f} against {in_ssim:.4f} for the '
-                               f'blurred input.</span>')
-                    else:
-                        msg = (f'<span class="pill">Nothing beats the input</span> '
-                               f'<span class="note">The blurred input already scores SSIM '
-                               f'{in_ssim:.4f} on this plate; the closest method is '
-                               f'{df.loc[best, "Method"]} at {b_ssim:.4f}. Blur costs little in '
-                               f'pixel terms here, which is why the project also tracks edge '
-                               f'energy.</span>')
-                    st.markdown(msg, unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="note" style="margin-top:.2rem">On this plate {psnr_clause} '
+                    f'({df.loc[best_psnr, "PSNR (dB)"]:.2f} dB against {in_psnr:.2f} for the '
+                    f'input), {df.loc[best_ssim, "Method"]} has the best SSIM '
+                    f'({df.loc[best_ssim, "SSIM"]:.4f} against {df.loc[0, "SSIM"]:.4f}), and '
+                    f'{df.loc[best_edge, "Method"]} adds the most edge energy '
+                    f'({df.loc[best_edge, "Edge energy"]:,} against '
+                    f'{df.loc[0, "Edge energy"]:,}).</div>',
+                    unsafe_allow_html=True,
+                )
+                b_ssim, in_ssim = df.loc[best_ssim, "SSIM"], df.loc[0, "SSIM"]
+                if b_ssim > in_ssim + 5e-5:
+                    msg = (f'<span class="pill">Best structure</span> '
+                           f'<span class="note">{df.loc[best_ssim, "Method"]} keeps the most '
+                           f'structure here, SSIM {b_ssim:.4f} against {in_ssim:.4f} for the '
+                           f'blurred input.</span>')
+                else:
+                    msg = (f'<span class="pill">Nothing beats the input</span> '
+                           f'<span class="note">The blurred input already scores SSIM '
+                           f'{in_ssim:.4f} on this plate; the closest method is '
+                           f'{df.loc[best_ssim, "Method"]} at {b_ssim:.4f}. Blur costs little in '
+                           f'pixel terms here, which is why the project also tracks edge '
+                           f'energy.</span>')
+                st.markdown(f'<div style="margin-top:.6rem">{msg}</div>', unsafe_allow_html=True)
             else:
                 st.markdown('<div class="note">Metrics need a reference image, so they appear '
                             'for the bundled plates only.</div>', unsafe_allow_html=True)
+
+        if sharp is not None:
+            st.markdown('<div class="eyebrow" style="margin-top:1rem">The numbers on this '
+                        'plate</div>', unsafe_allow_html=True)
+            st.dataframe(
+                df, hide_index=True, width="stretch",
+                height=min(420, 40 + 35 * len(df)),
+                column_config={
+                    "Method": st.column_config.TextColumn(width="large"),
+                    "PSNR (dB)": st.column_config.NumberColumn(format="%.2f"),
+                    "SSIM": st.column_config.NumberColumn(format="%.4f"),
+                    "Edge energy": st.column_config.NumberColumn(format="%d"),
+                },
+            )
 
         st.markdown("---")
         st.markdown('<div class="eyebrow">Every method, same plate</div>', unsafe_allow_html=True)
