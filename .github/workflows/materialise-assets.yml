@@ -1,0 +1,51 @@
+# Binary artefacts (figures, the report PDF, the deck) are carried in this
+# repository as base64 text under assets/, because the environment that built
+# the project could only commit text through the GitHub web interface.  This
+# workflow turns them back into real files on every push that touches assets/.
+#
+# Each asset is named after its destination path with the slashes replaced by
+# a double underscore, for example
+#   assets/results__figures__fig01_dataset_pairs.png.b64
+# decodes to
+#   results/figures/fig01_dataset_pairs.png
+name: materialise assets
+
+on:
+  push:
+    paths:
+      - "assets/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decode base64 assets
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in assets/*.b64; do
+            name=$(basename "$f" .b64)
+            dest=$(printf '%s' "$name" | sed 's|__|/|g')
+            mkdir -p "$(dirname "$dest")"
+            base64 -d "$f" > "$dest"
+            echo "$dest  $(wc -c < "$dest") bytes"
+          done
+
+      - name: Commit the decoded files
+        run: |
+          set -euo pipefail
+          git config user.name "asset-bot"
+          git config user.email "asset-bot@users.noreply.github.com"
+          git add -A -- . ':(exclude)assets'
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Materialise binary assets from base64"
+            git push
+          fi
