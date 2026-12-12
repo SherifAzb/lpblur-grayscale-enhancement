@@ -285,7 +285,7 @@ OCR was run on 150 plates drawn from the test split in the same stratified way a
 
 **This table must not be read as an accuracy measurement, and the reason is itself a result.** Only 62 of 150 plates produce a reference OCR string of four or more characters, so the sharp reference - the best possible image in the pair - is machine-readable on fewer than half the plates with this engine. Every method then scores a character error rate near 1.0 against that string, because the engine is not reading the plate at all. Reporting a recognition accuracy from these numbers would be inventing one.
 
-The one signal that survives is the character yield and the engine's own confidence. Both are highest for the deconvolution methods: Wiener with the blind PSF detects 1.44 characters per plate at confidence 5.7, against 0.97 characters at confidence 4.8 for the blurred input. That is a direction, not an accuracy: it says deconvolution gives the engine more to bite on, not that the plate becomes readable.
+The one signal that survives is the character yield and the engine's own confidence, and both are highest for deconvolution. Wiener with the tuned fixed kernel detects 2.71 characters per plate at confidence 9.2 and Wiener with the blind PSF detects 1.44 at confidence 5.7, against 0.97 characters at confidence 4.8 for the blurred input. That is a direction, not an accuracy: it says deconvolution gives the engine more to bite on, not that the plate becomes readable.
 
 ![Figure 9](../results/figures/fig09_ocr.png){width=100%}
 

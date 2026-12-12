@@ -416,12 +416,14 @@ def main() -> None:
             v = [float(r[k]) for r in ocr if r["method"] == m]
             return v[0] if v else float("nan")
         A(f"The one signal that survives is the character yield and the engine's own "
-          f"confidence. Both are highest for the deconvolution methods: Wiener with the blind "
-          f"PSF detects {gv('wiener_blind','chars'):.2f} characters per plate at confidence "
-          f"{gv('wiener_blind','conf'):.1f}, against {gv('blurred','chars'):.2f} characters at "
-          f"confidence {gv('blurred','conf'):.1f} for the blurred input. That is a direction, "
-          f"not an accuracy: it says deconvolution gives the engine more to bite on, not that "
-          f"the plate becomes readable.")
+          f"confidence, and both are highest for deconvolution. Wiener with the tuned fixed "
+          f"kernel detects {gv('wiener','chars'):.2f} characters per plate at confidence "
+          f"{gv('wiener','conf'):.1f} and Wiener with the blind PSF detects "
+          f"{gv('wiener_blind','chars'):.2f} at confidence {gv('wiener_blind','conf'):.1f}, "
+          f"against {gv('blurred','chars'):.2f} characters at confidence "
+          f"{gv('blurred','conf'):.1f} for the blurred input. That is a direction, not an "
+          f"accuracy: it says deconvolution gives the engine more to bite on, not that the "
+          f"plate becomes readable.")
         A("")
         A("![Figure 9](../results/figures/fig09_ocr.png){width=100%}")
         A("")
