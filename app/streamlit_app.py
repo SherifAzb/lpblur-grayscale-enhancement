@@ -16,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -345,12 +346,41 @@ def main() -> None:
             agg = agg.sort_values("PSNR (dB)", ascending=False)
             st.dataframe(agg, hide_index=True, width="stretch",
                          column_config={"PSNR (dB)": st.column_config.NumberColumn(format="%.2f")})
-            st.bar_chart(agg.set_index("Method")[["PSNR (dB)"]], height=320)
+            top = agg.iloc[0]
+            blur_psnr = float(agg.loc[agg["Method"] == "Blurred input", "PSNR (dB)"].iloc[0])
+            bars = (
+                alt.Chart(agg)
+                .mark_bar(size=26)
+                .encode(
+                    x=alt.X("Method:N", sort="-y",
+                            axis=alt.Axis(labelAngle=-45, labelLimit=220, title=None)),
+                    y=alt.Y("PSNR (dB):Q", title="Mean PSNR (dB), 500 test plates"),
+                    color=alt.condition(
+                        alt.datum.Method == top["Method"],
+                        alt.value(NAVY), alt.value("#c3ccd8"),
+                    ),
+                    tooltip=[
+                        alt.Tooltip("Method:N"),
+                        alt.Tooltip("PSNR (dB):Q", format=".2f"),
+                        alt.Tooltip("SSIM:Q", format=".4f"),
+                        alt.Tooltip("Edge energy:Q", format=",d"),
+                    ],
+                )
+                .properties(height=330)
+            )
+            rule = (
+                alt.Chart(pd.DataFrame({"y": [blur_psnr]}))
+                .mark_rule(color=BLUE, strokeDash=[5, 4], size=1.5)
+                .encode(y="y:Q")
+            )
+            st.altair_chart(bars + rule, width="stretch")
             st.markdown(
-                '<div class="note">The blurred input is the row to beat, and almost nothing '
-                'beats it: the metrics reward staying close to the reference pixel by pixel, '
-                'and blur already is. Edge energy is the other axis, and it is where '
-                'deconvolution shows its work.</div>',
+                f'<div class="note"><span class="pill">Highest PSNR</span> '
+                f'{top["Method"]} at {top["PSNR (dB)"]:.2f} dB, the dashed line is the blurred '
+                f'input at {blur_psnr:.2f} dB. Almost nothing clears that line: the metrics '
+                f'reward staying close to the reference pixel by pixel, and blur already is. '
+                f'Edge energy is the other axis, and it is where deconvolution shows its '
+                f'work.</div>',
                 unsafe_allow_html=True,
             )
 
