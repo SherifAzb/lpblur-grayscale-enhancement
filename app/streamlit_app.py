@@ -395,7 +395,7 @@ which is why the tone operators look worse than they feel.
 **MSE** is the squared pixel error the other two are built from. Lower is better.
 
 **Edge energy** is how much sharp detail the image carries. The sharp references average
-3271, the blurred inputs 1092, so roughly two thirds of the edge content is gone before
+the 500 test plates, the blurred inputs 1092, so roughly two thirds of the edge content is gone before
 any method runs.
 
 The honest conclusion of the project: no classical method here beats the blurred input on

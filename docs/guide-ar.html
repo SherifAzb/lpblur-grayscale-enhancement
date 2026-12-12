@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دليل المذاكرة: تحسين اللوحات المهزوزة بالمعالجة الكلاسيكية</title>
+<style>
+  @page { size: A4; margin: 17mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Noto Naskh Arabic", "Noto Sans Arabic", serif;
+    font-size: 11.4pt; line-height: 1.85; color: #16202e; background: #ffffff;
+    margin: 0;
+  }
+  h1, h2, h3, h4 { font-family: "Noto Kufi Arabic", "Noto Sans Arabic", sans-serif;
+    color: #1e3a5f; line-height: 1.5; }
+  h1 { font-size: 21pt; margin: 0 0 6pt 0; font-weight: 700; }
+  h2 { font-size: 14.5pt; margin: 20pt 0 7pt 0; padding-bottom: 4pt;
+       border-bottom: 1.2pt solid #d7dee8; }
+  h3 { font-size: 12pt; margin: 13pt 0 4pt 0; color: #23405f; }
+  p { margin: 0 0 7pt 0; text-align: justify; }
+  ul, ol { margin: 0 0 8pt 0; padding-inline-start: 18pt; }
+  li { margin-bottom: 3.5pt; }
+  code, .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 9.6pt;
+    background: #eef2f7; padding: 0 3pt; border-radius: 3pt; direction: ltr;
+    unicode-bidi: isolate; }
+  .cover { border-top: 4pt solid #1e3a5f; padding-top: 14pt; margin-bottom: 18pt; }
+  .eyebrow { font-family: "Noto Kufi Arabic", sans-serif; font-size: 8.6pt; letter-spacing: .08em;
+    color: #2b6cb0; font-weight: 600; margin-bottom: 5pt; }
+  .sub { color: #4a5568; font-size: 11pt; margin: 0; }
+  .lead { font-size: 11.6pt; color: #24303f; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt 0; font-size: 10.2pt;
+    page-break-inside: avoid; }
+  th, td { border: 0.7pt solid #d7dee8; padding: 4.5pt 6pt; text-align: right; vertical-align: top; }
+  th { background: #f1f5f9; font-family: "Noto Kufi Arabic", sans-serif; font-size: 9.6pt;
+    color: #1e3a5f; font-weight: 600; }
+  td.num, th.num { text-align: center; font-variant-numeric: tabular-nums;
+    font-family: "DejaVu Sans", sans-serif; font-size: 9.8pt; }
+  tr.best td { background: #f0f6ff; }
+  tr.input td { background: #f7f7f4; font-weight: 600; }
+  .box { border: 0.8pt solid #d7dee8; border-inline-start: 3pt solid #2b6cb0;
+    background: #f8fafc; padding: 8pt 10pt; margin: 9pt 0; border-radius: 4pt;
+    page-break-inside: avoid; }
+  .box .t { font-family: "Noto Kufi Arabic", sans-serif; font-size: 9.8pt; color: #1e3a5f;
+    font-weight: 600; margin-bottom: 3pt; }
+  .warn { border-inline-start-color: #b7791f; background: #fdfaf3; }
+  .method { page-break-inside: avoid; margin-bottom: 10pt; }
+  .method h3 { margin-bottom: 2pt; }
+  .meta { font-size: 9.6pt; color: #4a5568; margin: 0 0 3pt 0;
+    font-family: "DejaVu Sans", sans-serif; direction: ltr; text-align: right;
+    unicode-bidi: plaintext; }
+  .qa { margin-bottom: 9pt; page-break-inside: avoid; }
+  .qa .q { font-family: "Noto Kufi Arabic", sans-serif; font-size: 10.6pt; font-weight: 600;
+    color: #1e3a5f; margin-bottom: 2pt; }
+  .foot { margin-top: 16pt; padding-top: 6pt; border-top: 0.7pt solid #d7dee8;
+    font-size: 9.4pt; color: #4a5568; }
+  .pagebreak { page-break-before: always; }
+  .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="eyebrow">مشروع مادة معالجة الصور</div>
+  <h1>هل تقدر المعالجة الكلاسيكية تنظّف لوحة سيارة مهزوزة؟</h1>
+  <p class="sub">دليل مذاكرة مبسّط لمشروع تحسين صور LPBlur الرمادية: المشكلة، والطرق الـ13، والأرقام، والنتيجة، وأسئلة المتشددين.</p>
+</div>
+
+<h2>1. المشكلة في جملتين</h2>
+<p class="lead">عندنا صور لوحات سيارات خرجت من كاميرا أثناء حركة، فاللوحة موجودة لكن الحروف والأرقام مهزوزة. السؤال البحثي: هل طرق المعالجة الكلاسيكية (بدون deep learning) تقدر ترجّع الوضوح؟</p>
+<p>القيمة إن الداتا بتوفر لكل صورة مهزوزة نفس اللوحة وهي حادة، فبنقدر نقيس التحسن برقم بدل الإحساس. الصورة الحادة اسمها المرجع (ground truth)، وهي المعيار اللي كل حاجة بتتقاس عليه.</p>
+
+<h2>2. ليه الصورة بتطلع مهزوزة أصلاً؟</h2>
+<ul>
+  <li><b>حركة نسبية بين الكاميرا واللوحة</b> أثناء فتح الغالق. كل نقطة مضيئة بتتوزع على خط مستقيم، وطول الخط واتجاهه بيتحددوا بسرعة الحركة ومدة التعريض.</li>
+  <li><b>خروج عن البؤرة (defocus).</b> العدسة مش مضبوطة، فالنقطة بتتحول لدايرة بدل نقطة.</li>
+  <li><b>إضاءة ضعيفة.</b> الكاميرا بتفتح الغالق وقت أطول عشان تجمع ضوء، فالحركة بتسيب أثر أطول، والضوضاء بتزيد. في الداتا 44.9% من الأزواج إضاءتها منخفضة.</li>
+  <li><b>اللوحة صغيرة داخل الصورة.</b> الصورة كلها <span class="ltr">350×150</span> بكسل، واللوحة جزء منها، فالحروف بتقع على بكسل قليلة.</li>
+</ul>
+<div class="box">
+  <div class="t">الفكرة الهندسية اللي لازم تكون واضحة</div>
+  الصورة المهزوزة = الصورة الأصلية <b>ملتفّة</b> (convolved) مع نواة (kernel / PSF) بتوصف شكل الحركة. معناها: كل بكسل في الصورة الناتجة هو متوسط مرجّح لبكسلات مجاورة. وطالما المشكلة التفاف، فالحل الرياضي الصح هو <b>فك الالتفاف</b> (deconvolution)، مش تغيير تباين أو سطوع.
+</div>
+
+<h2>3. الداتا اللي اشتغلنا عليها</h2>
+<p>مصدر الداتا هو إصدار LPBlur المرفق مع ورقة <span class="mono">arXiv:2404.13677</span> (مستودع <span class="mono">haoyGONG/LPDGAN</span>). نزّلنا الإصدار كامل (10,408 زوج) واشتغلنا على عيّنة منه 600 زوج لتكون التجارب قابلة للتكرار على جهاز عادي.</p>
+<table>
+  <tr><th>البند</th><th class="num">الإصدار الكامل</th><th class="num">العيّنة المستخدمة</th></tr>
+  <tr><td>عدد الأزواج (مهزوز + حاد)</td><td class="num">10,408</td><td class="num">600</td></tr>
+  <tr><td>مقاس الصورة</td><td class="num"><span class="ltr">350×150</span></td><td class="num"><span class="ltr">350×150</span></td></tr>
+  <tr><td>أزواج إضاءة منخفضة</td><td class="num"><span class="ltr">4,671 (44.9%)</span></td><td class="num"><span class="ltr">277 (46.2%)</span></td></tr>
+  <tr><td>متوسط PSNR للمهزوز مقابل الحاد</td><td class="num">22.88 dB</td><td class="num">22.85 dB</td></tr>
+  <tr><td>طاقة الحواف: مهزوز / حاد</td><td class="num"><span class="ltr">1064.8 / 3265.8</span></td><td class="num"><span class="ltr">1085.5 / 3271.3</span></td></tr>
+</table>
+<p>التقسيم: 100 زوج للضبط (tuning) و500 زوج للاختبار (test)، بذرة تقسيم ثابتة <span class="mono">20261212</span>. كل الأرقام اللي في الدليل على الـ500 زوج الاختبار. الصور رمادية بتحويل BT.601 مطبّق بنفس الطريقة على الصورة المهزوزة والحادة، لأن التكليف بيطلب رمادي إجباري.</p>
+<div class="box warn">
+  <div class="t">نقطة أمانة لازم تقولها</div>
+  البراميترات اتضبطت على الـ100 زوج بتاعة الضبط فقط (الهدف: أعلى SSIM)، وبعدها اتجمّدت واتطبقت على الاختبار. مفيش أي ضبط على صور الاختبار، والبراميترات محفوظة في <span class="mono">configs/params.json</span>.
+</div>
+
+<h2>4. المقاييس الأربعة اللي بنحكم بيها</h2>
+<table>
+  <tr><th>المقياس</th><th>بيقيس إيه</th><th>الاتجاه</th><th>نقطة ضعفه</th></tr>
+  <tr><td><b>MSE</b></td><td>متوسط مربع الفرق بين كل بكسل والبكسل المقابل في المرجع</td><td class="num">أقل = أحسن</td><td>بيحاسب فرق الإضاءة زي فرق التفاصيل بالظبط</td></tr>
+  <tr><td><b>PSNR</b></td><td>نفس الـMSE لكن على مقياس لوغاريتمي بوحدة الديسيبل</td><td class="num">أعلى = أحسن</td><td>بيتحسن لو الصورة قريبة من المرجع ولو كانت لسه ضبابية</td></tr>
+  <tr><td><b>SSIM</b></td><td>تشابه التركيب المحلي: التباين والارتباط والسطوع في نوافذ صغيرة</td><td class="num">أعلى = أحسن <span class="ltr">(0 → 1)</span></td><td>مش بيقيس وضوح الحروف مباشرة</td></tr>
+  <tr><td><b>طاقة الحواف</b></td><td>مجموع مربعات فروق البكسلات المجاورة: كام تفصيلة حادة في الصورة</td><td class="num">مش بيحتاج مرجع</td><td>بتزيد كمان مع الضوضاء والـringing، فمش دليل وضوح لوحدها</td></tr>
+</table>
+<p><b>تشبيه سريع:</b> MSE زي واحد بيقيس فرق اللون نقطة بنقطة. SSIM زي واحد بيبص هل الخطوط في نفس المكان وبنفس الوضوح. طاقة الحواف زي واحد بيعدّ كام خط حاد في الصورة، ومش محتاج يشوف الأصل.</p>
+<p>الفرق في PSNR بين 22.88 و22.92 صغير جداً (أقل من 0.05 dB) يعني الطريقتين شبه متطابقتين عملياً، لكن الفرق بين 22.88 و19.78 (حوالي 3 dB) فرق واضح جداً في الخطأ.</p>
+
+<h2>5. الطرق الـ13 وأرقامها</h2>
+<p>كل صف هو متوسط على 500 زوج اختبار، مقارنة بالصورة الحادة. الصف الأول هو خط الأساس: الصورة المهزوزة قبل أي معالجة.</p>
+<table>
+  <tr><th>الطريقة</th><th class="num">PSNR (dB)</th><th class="num">SSIM</th><th class="num">MSE</th><th class="num">طاقة الحواف</th></tr>
+  <tr class="best"><td>Gaussian filter</td><td class="num">22.92</td><td class="num">0.7102</td><td class="num">575.0</td><td class="num">879</td></tr>
+  <tr><td>Median filter</td><td class="num">22.90</td><td class="num">0.7080</td><td class="num">575.3</td><td class="num">1028</td></tr>
+  <tr><td>Median + unsharp</td><td class="num">22.90</td><td class="num">0.7080</td><td class="num">575.3</td><td class="num">1029</td></tr>
+  <tr><td>Unsharp masking</td><td class="num">22.88</td><td class="num">0.7049</td><td class="num">576.1</td><td class="num">1092</td></tr>
+  <tr class="input"><td>الصورة المهزوزة (خط الأساس)</td><td class="num">22.88</td><td class="num">0.7049</td><td class="num">576.1</td><td class="num">1092</td></tr>
+  <tr><td>Wiener (PSF معروفة)</td><td class="num">22.57</td><td class="num">0.6646</td><td class="num">602.3</td><td class="num">1529</td></tr>
+  <tr><td>Wiener (PSF مقدّرة)</td><td class="num">21.33</td><td class="num">0.6001</td><td class="num">754.2</td><td class="num">3104</td></tr>
+  <tr><td>CLAHE</td><td class="num">19.90</td><td class="num">0.6703</td><td class="num">809.4</td><td class="num">2012</td></tr>
+  <tr><td>Gamma correction</td><td class="num">19.78</td><td class="num">0.6874</td><td class="num">790.6</td><td class="num">1024</td></tr>
+  <tr><td>Wiener + CLAHE</td><td class="num">19.62</td><td class="num">0.6040</td><td class="num">849.0</td><td class="num">2854</td></tr>
+  <tr><td>Richardson-Lucy (PSF مقدّرة)</td><td class="num">19.35</td><td class="num">0.5733</td><td class="num">1118.0</td><td class="num">7520</td></tr>
+  <tr><td>Gamma + CLAHE</td><td class="num">17.95</td><td class="num">0.6460</td><td class="num">1117.5</td><td class="num">1901</td></tr>
+  <tr><td>Retinex</td><td class="num">12.44</td><td class="num">0.4859</td><td class="num">5150.9</td><td class="num">1821</td></tr>
+  <tr><td>Histogram equalisation</td><td class="num">11.50</td><td class="num">0.4537</td><td class="num">5944.7</td><td class="num">4801</td></tr>
+</table>
+<p>للمقارنة: طاقة الحواف في الصورة الحادة (المرجع) = <b>3243</b> على نفس الـ500 صورة.</p>
+
+<div class="pagebreak"></div>
+<h2>6. شرح كل طريقة بالعامية</h2>
+
+<div class="method">
+<h3>1. Gaussian filter</h3>
+<p class="meta">sigma = 1.8</p>
+<p><b>الفكرة:</b> تنعيم بمتوسط مرجّح: كل بكسل بياخد قيمة من جيرانه بأوزان على شكل جرس. <b>تشبيه:</b> زي ما تبص للصورة من خلال زجاج مصنفر خفيف. <b>النتيجة:</b> أعلى PSNR (22.92) وأقل طاقة حواف (879)؛ لأن التنعيم بيشيل الضوضاء البسيطة اللي كانت بعيدة عن المرجع. <b>بس:</b> ده مش تحسين وضوح، ده تهدئة للصورة. مكسب 0.04 dB مش إنجاز، ودليل إن المقياس بيكافئ الاقتراب من المرجع مش استرجاع التفاصيل.</p>
+</div>
+
+<div class="method">
+<h3>2. Median filter</h3>
+<p class="meta">ksize = 5</p>
+<p><b>الفكرة:</b> بدل المتوسط، خد الوسيط (القيمة اللي في النص) في نافذة <span class="ltr">5×5</span>. <b>تشبيه:</b> لو عندك 25 رقم وفيهم شواذ، الوسيط مش بيتأثر بيهم زي المتوسط. <b>النتيجة:</b> <span class="ltr">22.90 dB / 0.7080</span>، شبه خط الأساس بالظبط. <b>إمتى يفشل:</b> الوسيط ممتاز مع الضوضاء النقطية (salt and pepper) لكنه مش بيفك التفاف، فمع الحركة بيسيب أثر بسيط وبيشيل تفاصيل رقيقة.</p>
+</div>
+
+<div class="method">
+<h3>3. Median + unsharp</h3>
+<p class="meta">ksize = 5, sigma = 0.8, amount = 0.5, threshold = 10</p>
+<p><b>الفكرة:</b> نظّف الضوضاء الأول بالوسيط، بعدها قوّي الحواف. <b>تشبيه:</b> امسح الغبار عن النضافة وبعدها زوّد حدة الشاشة. <b>النتيجة:</b> 22.90 / 0.7080، يعني خطوة الـunsharp مضافتش قيمة بعد التنظيف. <b>الدرس:</b> ترتيب الخطوات مهم، وتراكم طريقتين ضعيفتين مش بالضرورة يجيب نتيجة أقوى.</p>
+</div>
+
+<div class="method">
+<h3>4. Unsharp masking</h3>
+<p class="meta">sigma = 0.8, amount = 0.5, threshold = 10</p>
+<p><b>الفكرة:</b> اطرح نسخة ناعمة من الصورة من الصورة نفسها، وضيف الفرق (الحواف) مضروب في معامل. <b>تشبيه:</b> زي ما تحدد الخطوط بالقلم الرصاص فوق الرسمة. <b>النتيجة:</b> 22.88 / 0.7049 = مطابق لخط الأساس تقريباً، لأن الـthreshold = 10 بيخلي الطريقة تسيب الفروق الصغيرة جداً من غير تغيير. <b>إمتى تفشل:</b> لو الـamount عالي، بتطلع هالة (halo) حوالين الحروف وبتزيد الضوضاء.</p>
+</div>
+
+<div class="method">
+<h3>5. Wiener filter (PSF معروفة)</h3>
+<p class="meta">length = 8, angle = 0, K = 0.02</p>
+<p><b>الفكرة:</b> فك التفاف بفلتر بيوازن بين إزالة الضبابية وكتم الضوضاء، ومحتاج وصف لنواة الحركة (طولها واتجاهها) ونسبة ضوضاء K. <b>تشبيه:</b> واحد عارف إن الصورة اتسحبت في خط أفقي بطول معين، فبيرجّعها بالعكس. <b>النتيجة:</b> <span class="ltr">22.57 dB وطاقة حواف 1529</span> (أعلى من المهزوز). <b>إمتى يفشل:</b> لما اتجاه الحركة الحقيقي مختلف عن 0° أو الطول مختلف، الفلتر بيضيف رنين (ringing) وبيخسر 0.3 dB.</p>
+</div>
+
+<div class="method">
+<h3>6. Wiener filter (PSF مقدّرة)</h3>
+<p class="meta">K = 0.05, PSF مقدّرة لكل صورة على حدة</p>
+<p><b>الفكرة:</b> نفس الفلتر لكن من غير ما نعرف نواة الحركة: بنقدّرها من الصورة نفسها (عن طريق طيف القدرة والـcepstrum) وندخلها. <b>تشبيه:</b> زي ما تحاول تعرف اتجاه اهتزاز الكاميرا من الصورة نفسها. <b>النتيجة:</b> <span class="ltr">21.33 dB / 0.6001</span>، بس طاقة الحواف قفزت لـ3104 مقابل 3243 للمرجع. <b>الخلاصة:</b> ده أهم صف في الجدول: بيرجّع معظم التفاصيل الحادة، ويدفع التمن في PSNR والـringing.</p>
+</div>
+
+<div class="method">
+<h3>7. Richardson-Lucy (PSF مقدّرة)</h3>
+<p class="meta">iters = 6</p>
+<p><b>الفكرة:</b> خوارزمية تكرارية بتفترض إن الصورة ناتجة عن التفاف، وبتحدّث تقديرها للصورة الأصلية في كل تكرار (بناءً على احتمال بواسون). <b>تشبيه:</b> زي ما ترسم خط وتعدّله ست مرات لحد ما يقرب من الأصل. <b>النتيجة:</b> <span class="ltr">19.35 dB / 0.5733</span>، وطاقة الحواف 7520 وهي أعلى من المرجع نفسه. <b>الدرس:</b> الحواف الزيادة دي مش تفاصيل، دي تحفّز مفرط (over-sharpening) وضوضاء مضخّمة. عدد التكرارات الكبير بيبوّظ أكتر.</p>
+</div>
+
+<div class="method">
+<h3>8. Gamma correction</h3>
+<p class="meta">gamma = 0.8</p>
+<p><b>الفكرة:</b> تحويل لا خطي للقيم: <span class="ltr">out = 255 * (in / 255) ^ 0.8</span>، بيbrighten المناطق الغامقة. <b>تشبيه:</b> زي ما ترفع سطوع الشاشة. <b>النتيجة:</b> 19.78 dB لكن SSIM لسه 0.6874 قريب من خط الأساس. <b>النقطة المهمة:</b> لو وحّدنا السطوع الأول (tone-matched PSNR) بيرتفع لـ23.16 dB، يعني معظم الخسارة كانت سطوع مش تركيب.</p>
+</div>
+
+<div class="method">
+<h3>9. CLAHE</h3>
+<p class="meta">clip_limit = 1.0, grid = <span class="ltr">4×4</span></p>
+<p><b>الفكرة:</b> معادلة هيستوجرام محلية على مربعات صغيرة مع سقف للتباين (clip limit) عشان ما تضخّمش الضوضاء. <b>تشبيه:</b> زي ما توّزع الإضاءة في أوضة مظلمة على كذا لمبة صغيرة بدل لمبة واحدة. <b>النتيجة:</b> <span class="ltr">19.90 dB / 0.6703</span> وطاقة حواف 2012. <b>إمتى تفشل:</b> في الصور الغامقة جداً بتطلّع الضوضاء بشكل بقع، والحروف تفضل مهزوزة.</p>
+</div>
+
+<div class="method">
+<h3>10. Wiener + CLAHE</h3>
+<p class="meta">K = 0.02, length = 8, angle = 0, clip_limit = 1.0, grid = <span class="ltr">4×4</span></p>
+<p><b>الفكرة:</b> فك التفاف الأول وبعدها معادلة هيستوجرام محلية. <b>تشبيه:</b> ترجّع الشكل الأول وبعدها تظبط الإضاءة. <b>النتيجة:</b> <span class="ltr">19.62 dB وطاقة حواف 2854</span>. <b>الدرس:</b> الـCLAHE بعد فك الالتفاف بيضخّم الرنين اللي عمله الـWiener، فالنتيجة أسوأ من الـWiener لوحده.</p>
+</div>
+
+<div class="method">
+<h3>11. Gamma + CLAHE</h3>
+<p class="meta">gamma = 0.8, clip_limit = 1.0, grid = <span class="ltr">4×4</span></p>
+<p><b>الفكرة:</b> تفتيح عام بعدها تباين محلي. <b>النتيجة:</b> <span class="ltr">17.95 dB / 0.6460</span>. <b>الدرس:</b> الخطوتين بيكبّروا القيم ويحوّلوا الهستوجرام، فالخطأ الكلي بيزيد. تحسين الشكل مش تحسين دقة.</p>
+</div>
+
+<div class="method">
+<h3>12. Retinex</h3>
+<p class="meta">gain = 0.8</p>
+<p><b>الفكرة:</b> بيفصل الصورة لإضاءة (illumination) وانعكاس (reflectance) وبيحاول يحيّد أثر الإضاءة. <b>تشبيه:</b> زي ما العين بتتكيّف مع إضاءة المكان. <b>النتيجة:</b> <span class="ltr">12.44 dB / 0.4859</span>، أسوأ بكتير. <b>إمتى يفشل:</b> لما الصورة فيها أجزاء شديدة الظلام، التحييد بيطلّع ألوان/تدرجات مش موجودة وبيكسر القيم.</p>
+</div>
+
+<div class="method">
+<h3>13. Histogram equalisation</h3>
+<p class="meta">بدون براميترات</p>
+<p><b>الفكرة:</b> إعادة توزيع القيم بحيث الهستوجرام يبقى مسطّح على كل المدى. <b>تشبيه:</b> زي ما تفتح الصورة كلها على أوسع مدى ممكن. <b>النتيجة:</b> <span class="ltr">11.50 dB / 0.4537</span>، أسوأ صف في الجدول. <b>إمتى تفشل:</b> بتبقى كارثية على صور فيها مساحة كبيرة غامقة أو فاتحة، لأنها بتضخّم الضوضاء وتغيّر السطوع كله.</p>
+</div>
+
+<h2>7. النتيجة الأساسية (وهي نتيجة سلبية)</h2>
+<div class="box">
+  <div class="t">الخلاصة في سطرين</div>
+  مفيش طريقة كلاسيكية في الـ13 غلبت الصورة المهزوزة نفسها في PSNR أو SSIM. أعلى PSNR كان 22.92 dB لفلتر Gaussian، مقابل 22.88 dB للصورة المهزوزة، وده فرق مش معنوي عملياً. اللي نجح فعلاً في إرجاع الحواف هو فك الالتفاف بـPSF مقدّرة (طاقة حواف 3104 مقابل 3243 للمرجع) لكنه دفع حوالي 1.5 dB في PSNR وضاف رنين.
+</div>
+<p><b>ليه؟</b> لأن الضبابية هنا التفاف بنواة مختلفة لكل صورة. الطرق اللي بتعدّل السطوع (gamma, CLAHE, HE, Retinex) مش بتفك التفاف، فبتفضل مهزوزة وممكن تخسر دقة. والطرق اللي بتفك التفاف (Wiener, Richardson-Lucy) بتشتغل بس لو النواة قريبة من الحقيقة؛ مع نواة مقدّرة فيها خطأ، الرنين بيأكل المكسب. أما التنعيم (Gaussian, Median) فبيقرّب الصورة من "متوسط" المرجع فيكسب أجزاء من الديسيبل من غير ما يرجّع حرف واحد أوضح.</p>
+<p><b>تصحيح مهم:</b> لما وحّدنا السطوع قبل الحساب (tone-matched PSNR)، اتضح إن جزء كبير من خسارة الطرق اللي بتغيّر الإضاءة سببه السطوع مش التركيب: gamma طلعت 23.16، he طلعت 21.91، retinex طلعت 21.72. ده معناه إن الحكم على الطرق دي بـPSNR الخام ظالم شوية، لكنه ما يغيّرش النتيجة: ولا واحدة رجّعت الحروف.</p>
+
+<h2>8. طاقة الحواف: القصة التانية</h2>
+<p>الصورة المهزوزة فيها 1092 وحدة طاقة حواف، والمرجع 3243، يعني حوالي تلتين التفاصيل الحادة ضاعت قبل أي معالجة. اللي رجّع أكبر جزء منها: Wiener بـPSF مقدّرة (3104، أي 96% من طاقة المرجع)، بعده Wiener + CLAHE (2854)، ثم Richardson-Lucy (7520، لكنها تجاوزت المرجع بكتير لأنها ضخّمت ضوضاء وحواف مصطنعة).</p>
+<p>لهذا السبب بنستخدم مقياسين مع بعض: مقياس يقول "قد إيه قريب من المرجع" (PSNR/SSIM) ومقياس يقول "قد إيه فيه تفاصيل حادة" (طاقة الحواف). الحكم على طريقة بمقياس واحد بيضلّل.</p>
+
+<h2>9. تجربة الـOCR: نتيجة سلبية كمان</h2>
+<p>فكرة التحقق العملي كانت: شغّل Tesseract على اللوحات قبل وبعد المعالجة، وشوف هل الحروف بقت مقروءة. المشكلة إن <b>الصورة المرجعية الحادة نفسها</b> مش مقروءة في 88 لوحة من 150 (السلسلة اللي طلعت منها أقل من 4 حروف)، فمفيش نص مرجعي نقارن بيه إلا في 62 لوحة. عشان كده التجربة ما اتعرضتش كـ"دقة تعرّف"، واتعرضت كملاحظة: المحرّك العام مش مبني على لوحات صغيرة رمادية، وأي رقم تعرّف هيبقى رقم عن Tesseract مش عن جودة المعالجة.</p>
+
+<h2>10. أسئلة المتشددين وأجوبتها</h2>
+
+<div class="qa"><div class="q">س1: ليه النتيجة سلبية؟ المشروع فاشل؟</div>
+<p>لا. النتيجة السلبية نتيجة علمية: بتقول إن المشكلة مش مشكلة تباين، المشكلة التفاف بنواة مجهولة لكل صورة. وإحنا أثبتنا ده بمقياسين ومن غير ضبط على الاختبار. كمان لقينا إن فك الالتفاف بيرجّع الحواف فعلاً، وده الطريق اللي يكمّل عليه.</p></div>
+
+<div class="qa"><div class="q">س2: لو حطينا deep learning، كان النتيجة هتتغير؟</div>
+<p>غالباً أيوة، لأن الشبكات بتتعلم تقدّر النواة وتفكها من الداتا نفسها، ومش بتفترض شكل حركة واحد. التكليف كان اختياري في النقطة دي، والمشروع ركّز على الكلاسيكي عشان يبقى المرجع اللي أي موديل يتقاس عليه.</p></div>
+
+<div class="qa"><div class="q">س3: إزاي بتقول إن مفيش طريقة كسبت والـGaussian أعلى PSNR؟</div>
+<p>الفرق 0.04 dB، والانحراف المعياري بين الصور أكبر من كده بكتير، فمش فرق معنوي. وكمان الـGaussian بيقلل طاقة الحواف لـ879، يعني بيسيب الصورة أقل حدة من الأصل. اللي بيكسب في PSNR بيخسر في الوضوح، والعكس.</p></div>
+
+<div class="qa"><div class="q">س4: يعني PSNR مقياس غلط؟</div>
+<p>مش غلط، ناقص. PSNR بيحاسب كل فرق بكسل بالتساوي، فبيلوم طريقة غيّرت السطوع أكتر من طريقة سيّبت الضبابية. عشان كده ضفنا SSIM وطاقة الحواف، وحسبنا نسخة tone-matched عشان نفصل أثر السطوع عن أثر التركيب.</p></div>
+
+<div class="qa"><div class="q">س5: إيه الفرق بين Wiener وRichardson-Lucy؟</div>
+<p>الاتنين بيفكوا الالتفاف. Wiener حل مباشر في نطاق الترددات ومعاه حد للضوضاء (K)، فمستقر أكتر. Richardson-Lucy حل تكراري في نطاق المكان بيفترض ضوضاء بواسون، وكل تكرار بيزوّد الحدة والضوضاء مع بعض، فبيحتاج وقفة بدري.</p></div>
+
+<div class="qa"><div class="q">س6: إزاي قدّرت الـPSF من غير ما تعرف الحركة؟</div>
+<p>من الصورة نفسها: بنحسب طيف القدرة، وناخد اللوغاريتم، فبيظهر خط في اتجاه الحركة (لأن الحركة الخطية بتعمل أصفار في الترددات في اتجاه واحد)، ومنه بنقدّر الطول والزاوية، وبعدها بنبني نواة خطية ونمرّرها للفلاتر. التقدير محفوظ في <span class="mono">results/metrics/psf_estimates.npz</span>.</p></div>
+
+<div class="qa"><div class="q">س7: ليه استخدمت 600 صورة بس من 10,408؟</div>
+<p>عشان التجارب تكون قابلة لإعادة التنفيذ في دقائق على جهاز عادي، وكل الطرق الـ13 بتتقاس على نفس الـ600. العيّنة عشوائية ببذرة ثابتة، ومتوسطاتها قريبة جداً من الإصدار الكامل (الجدول في القسم 3)، فالأرقام تمثّل الإصدار.</p></div>
+
+<div class="qa"><div class="q">س8: التقسيم إزاي ومفيش تسريب؟</div>
+<p>600 زوج اتقسموا: 100 للضبط و500 للاختبار. شبكة البراميترات اتحسبت على الـ100 بس، وبعدها اتجمّدت في ملف إعدادات، والـ500 الاختبار اتشغّلوا مرة واحدة. مفيش أي براميتر اتغيّر بعد ما شفنا نتائج الاختبار.</p></div>
+
+<div class="qa"><div class="q">س9: إيه أضعف نقطة في المشروع؟</div>
+<p>الـPSF المقدّرة بسيطة (خط مستقيم بزاوية واحدة لكل صورة) وده تبسيط للحركة الحقيقية اللي ممكن تكون منحنية أو مركبة. كمان تجربة الـOCR محدودة لأن المرجع نفسه مش مقروء في أغلب اللوحات.</p></div>
+
+<div class="qa"><div class="q">س10: ليه الصور رمادية؟</div>
+<p>التكليف بيطلب رمادي إجباري، ولأن اللوحات معناها في التباين مش اللون، فالرمادي بيقلل الأبعاد وبيخلي المقاييس أسهل في التفسير. التحويل BT.601 مطبّق على المهزوز والحاد بنفس الطريقة عشان المقارنة تبقى عادلة.</p></div>
+
+<div class="qa"><div class="q">س11: لو الكاميرا ثابتة واللوحة متحركة، الفرق إيه؟</div>
+<p>مفيش فرق رياضياً: الالتفاف بيعتمد على الحركة النسبية. اللي بيتغير هو شكل النواة (طول واتجاه)، وده بالظبط اللي بيخلي نواة واحدة ما تنفعش لكل الصور، وده سبب فشل Wiener بنواة ثابتة.</p></div>
+
+<div class="qa"><div class="q">س12: إيه الخطوة الجاية لو حبينا نكمّل؟</div>
+<p>تقدير PSF أدق (نواة ثنائية الأبعاد بدل خط)، وضبط الـK تلقائي لكل صورة، ثم مقارنة مع شبكة صغيرة مدرّبة على نفس التقسيم عشان يبقى فيه مرجع للطريقتين. وكمان إعادة تجربة الـOCR على لوحات مرجعها مقروء فقط.</p></div>
+
+<h2>11. مصطلحات سريعة</h2>
+<table>
+  <tr><th>المصطلح</th><th>المعنى ببساطة</th></tr>
+  <tr><td class="mono">blur kernel / PSF</td><td>وصف رياضي لشكل الضبابية: كل نقطة اتحركت إزاي.</td></tr>
+  <tr><td class="mono">convolution</td><td>العملية اللي بتعمل الضبابية: كل بكسل بقى متوسط جيرانه.</td></tr>
+  <tr><td class="mono">deconvolution</td><td>محاولة عكس الالتفاف لاسترجاع الصورة الأصلية.</td></tr>
+  <tr><td class="mono">ringing</td><td>خطوط فاتحة وغامقة حوالين الحواف بعد فك الالتفاف.</td></tr>
+  <tr><td class="mono">tone matching</td><td>توحيد السطوع قبل المقارنة عشان نفصل أثر السطوع عن التركيب.</td></tr>
+  <tr><td class="mono">ground truth</td><td>الصورة الحادة المرجعية اللي بنقيس عليها.</td></tr>
+  <tr><td class="mono">gradient energy</td><td>مقياس كمية الحواف/التفاصيل الحادة في الصورة.</td></tr>
+  <tr><td class="mono">tuning split</td><td>الجزء اللي بيسمح لنا نختار البراميترات قبل الاختبار.</td></tr>
+</table>
+
+<h2>12. إزاي تشغّل المشروع تاني</h2>
+<p>من جذر المستودع: <span class="mono">bash run_all.sh</span> ينفّذ كل الخطوات بالترتيب (تنزيل، تجهيز، ضبط، قياس، OCR، تقارير). أو خطوة بخطوة من مجلد <span class="mono">scripts/</span> بداية من <span class="mono">00_download_data.py</span>. التطبيق التفاعلي: <span class="mono">streamlit run app/streamlit_app.py</span>. شرح خط الأنابيب كامل في <span class="mono">docs/PIPELINE.md</span>، والتقرير النهائي في <span class="mono">report/report.pdf</span>.</p>
+
+<div class="foot">
+دليل المذاكرة ده مبني على أرقام المشروع نفسها المحسوبة من <span class="mono">results/metrics/test_metrics.csv</span> على 500 زوج اختبار. كل رقم هنا يمكن إعادة إنتاجه بتشغيل خط الأنابيب على نفس الداتا ونفس البراميترات المجمّدة.
+</div>
+
+</body>
+</html>
