@@ -1,13 +1,11 @@
-# Binary artefacts (figures, the report PDF, the deck) are carried in this
+# Binary artefacts (figures, the report PDF, the deck) travel through this
 # repository as base64 text under assets/, because the environment that built
 # the project could only commit text through the GitHub web interface.  This
 # workflow turns them back into real files on every push that touches assets/.
 #
-# Each asset is named after its destination path with the slashes replaced by
-# a double underscore, for example
-#   assets/results__figures__fig01_dataset_pairs.png.b64
-# decodes to
-#   results/figures/fig01_dataset_pairs.png
+# Two forms are supported:
+#   assets/<path with / replaced by __>.b64      one file
+#   assets/bundleN.tar.gz.b64                    a gzipped tar of several files
 name: materialise assets
 
 on:
@@ -25,16 +23,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decode base64 assets
+      - name: Decode single-file assets
         run: |
           set -euo pipefail
           shopt -s nullglob
           for f in assets/*.b64; do
+            case "$f" in *.tar.gz.b64) continue;; esac
             name=$(basename "$f" .b64)
             dest=$(printf '%s' "$name" | sed 's|__|/|g')
             mkdir -p "$(dirname "$dest")"
             base64 -d "$f" > "$dest"
             echo "$dest  $(wc -c < "$dest") bytes"
+          done
+
+      - name: Unpack bundled assets
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in assets/*.tar.gz.b64; do
+            base64 -d "$f" > /tmp/bundle.tar.gz
+            tar -xzf /tmp/bundle.tar.gz -C .
+            echo "unpacked $f"
           done
 
       - name: Commit the decoded files
