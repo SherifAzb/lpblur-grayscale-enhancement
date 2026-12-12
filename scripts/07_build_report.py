@@ -598,8 +598,9 @@ def main() -> None:
                    "Needs the PSF. With one globally tuned kernel it cannot follow blur that changes "
                    "direction from image to image, and it rings at the plate border."),
         "wiener_blind": ("The PSF is estimated from the image itself, so it adapts. Best edge-energy "
-                         "recovery of any method, very close to the reference's own level, and the "
-                         "best OCR character yield.",
+                         "recovery of any method, very close to the reference's own level, and its "
+                         "character yield beats the blurred input (1.44 against 0.97 per plate), "
+                         "though it trails Wiener with a known kernel (2.71).",
                          "Blind estimation on real, spatially varying blur is ill-posed: one kernel "
                          "per image is still a compromise, ringing is visible at the border, and "
                          "PSNR falls. Sensitive to K."),

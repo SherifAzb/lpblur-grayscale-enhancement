@@ -145,6 +145,19 @@ def main() -> None:
             p3.alignment = PP_ALIGN.LEFT
             p3.font.size = Pt(11); p3.font.color.rgb = GREY
 
+    def bar(s, text, top=6.28, left=0.7, width=11.93, height=0.72):
+        """One-sentence takeaway strip along the bottom of a text slide."""
+        box = s.shapes.add_shape(5, Inches(left), Inches(top), Inches(width), Inches(height))
+        box.fill.solid(); box.fill.fore_color.rgb = RGBColor(0xEC, 0xF2, 0xF8)
+        box.line.color.rgb = RGBColor(0xD3, 0xDD, 0xE8); box.line.width = Pt(1)
+        box.shadow.inherit = False
+        tf = box.text_frame; tf.word_wrap = True
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        tf.margin_left = Inches(0.22); tf.margin_right = Inches(0.22)
+        tf.margin_top = Inches(0.04); tf.margin_bottom = Inches(0.04)
+        q = tf.paragraphs[0]; q.text = text; q.alignment = PP_ALIGN.LEFT
+        q.font.size = Pt(13.5); q.font.color.rgb = NAVY
+
     def pic(s, path, left, top, width=None, height=None):
         if width:
             s.shapes.add_picture(str(path), Inches(left), Inches(top), width=Inches(width))
@@ -181,6 +194,7 @@ def main() -> None:
         "The assignment asks which classical grayscale tools actually help on real blurred plates.",
         "The answer is measured against the sharp reference that LPBlur provides for every blurred image, so no claim rests on how an image looks to us.",
     ], top=1.6, size=17)
+    bar(s, "Two different causes need two different tools. A tone curve cannot undo a convolution.")
 
     # 3 dataset
     s = slide("Dataset: LPBlur", f"{len(allrows)} real blurred/sharp pairs, captured by a dual-camera rig")
@@ -193,6 +207,7 @@ def main() -> None:
         "Low-light threshold = 44.87th percentile of mean sharp luma = 85.82 grey levels, chosen so the inferred share equals the paper's 44.9 percent.",
         "Rain cannot be separated reliably, so no rain claim is made anywhere.",
     ], top=1.55, size=14.5)
+    bar(s, f"{len(allrows)} real pairs at 350 x 150 native, one inferred low-light split, and no rain claim.")
 
     # 4 grayscale + subset
     s = slide("Grayscale and the working subset", "One luminance transform, applied to both members of every pair")
@@ -221,6 +236,7 @@ def main() -> None:
         "Blind-deconvolution PSFs are estimated per image from that blurred image alone; the sharp reference is never read while estimating a PSF.",
         "The full tuning grid, including the losers, ships with the results so the choice is auditable.",
     ], top=1.6, size=16.5)
+    bar(s, "Every number in this deck comes from 500 plates that no parameter ever saw.")
 
     # 7 methods
     s = slide("Thirteen variants, all grayscale", "Eight single operators, three pipelines, two blind-deconvolution methods")
@@ -294,7 +310,7 @@ def main() -> None:
     bullets(s, [
         f"Only {ocr[0]['n']} of 150 plates give a reference OCR string of 4+ characters: the sharp reference itself is machine-readable on fewer than half.",
         "So CER near 1.0 everywhere measures the engine failing, not the enhancement failing. We do not report a recognition accuracy.",
-        "The surviving signal is character yield: Wiener with the blind PSF gives 2.71 characters at confidence 9.2, against 0.97 at 4.8 for the blurred input.",
+        "The surviving signal is character yield: Wiener with a known kernel gives 2.71 characters at confidence 9.2, the blind version 1.44 at 5.7, against 0.97 at 4.8 for the blurred input. A direction, not a recognition accuracy.",
     ], top=5.15, size=12.5, height=2.2)
 
     # 15 four questions
@@ -323,6 +339,7 @@ def main() -> None:
         "Most of the apparent damage from tone operators is tone. Any evaluation that reports raw PSNR only is measuring brightness.",
         "OCR cannot settle readability here: the reference itself is unreadable to the engine. Reported as a negative result, not as an accuracy.",
     ], top=1.6, size=15.5)
+    bar(s, "No classical method here is useful deblurring: the two small gains come from removing texture, and every method that tries to deblur loses ground.")
 
     # 17 closing
     s = slide("Reproducibility", "Every number is regenerable from the raw archive")
@@ -336,6 +353,7 @@ def main() -> None:
         "scripts/05_make_figures.py, 07_build_report.py, 09_build_deck.py - figures, report, deck",
         "tests/test_units.py - SSIM against scikit-image, CLAHE against OpenCV, cepstral PSF on synthetic blur",
     ], top=1.55, size=14)
+    bar(s, "One seed, frozen parameters, raw archive in: the report and this deck come out of the same scripts.")
 
     out = C.PROJECT_ROOT / "presentation" / "slides.pptx"
     out.parent.mkdir(exist_ok=True)
