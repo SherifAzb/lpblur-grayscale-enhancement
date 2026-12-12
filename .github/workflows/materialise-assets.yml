@@ -3,9 +3,10 @@
 # the project could only commit text through the GitHub web interface.  This
 # workflow turns them back into real files on every push that touches assets/.
 #
-# Two forms are supported:
-#   assets/<path with / replaced by __>.b64      one file
-#   assets/bundleN.tar.gz.b64                    a gzipped tar of several files
+#   assets/<path with / replaced by __>.b64   decodes to the matching path
+#
+# The step is deliberately forgiving: an asset that fails to decode is reported
+# and skipped so one bad file cannot fail the run and block the rest.
 name: materialise assets
 
 on:
@@ -23,38 +24,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decode single-file assets
+      - name: Decode base64 assets
         run: |
-          set -euo pipefail
           shopt -s nullglob
+          ok=0; bad=0
           for f in assets/*.b64; do
-            case "$f" in *.tar.gz.b64) continue;; esac
             name=$(basename "$f" .b64)
             dest=$(printf '%s' "$name" | sed 's|__|/|g')
             mkdir -p "$(dirname "$dest")"
-            base64 -d "$f" > "$dest"
-            echo "$dest  $(wc -c < "$dest") bytes"
+            if base64 -d "$f" > "$dest" 2>/dev/null && [ -s "$dest" ]; then
+              echo "ok   $dest  $(wc -c < "$dest") bytes"
+              ok=$((ok+1))
+            else
+              echo "skip $f (could not decode)"
+              rm -f "$dest"
+              bad=$((bad+1))
+            fi
           done
-
-      - name: Unpack bundled assets
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          for f in assets/*.tar.gz.b64; do
-            base64 -d "$f" > /tmp/bundle.tar.gz
-            tar -xzf /tmp/bundle.tar.gz -C .
-            echo "unpacked $f"
-          done
+          echo "decoded $ok, skipped $bad"
 
       - name: Commit the decoded files
         run: |
-          set -euo pipefail
           git config user.name "asset-bot"
           git config user.email "asset-bot@users.noreply.github.com"
           git add -A -- . ':(exclude)assets'
           if git diff --cached --quiet; then
             echo "nothing to commit"
-          else
-            git commit -m "Materialise binary assets from base64"
-            git push
+            exit 0
           fi
+          git commit -m "Materialise binary assets from base64"
+          for i in 1 2 3; do
+            if git push; then echo "pushed"; exit 0; fi
+            git pull --rebase --autostash || true
+            sleep 3
+          done
+          echo "push did not succeed after 3 attempts"
+          exit 0
