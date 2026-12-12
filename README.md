@@ -55,6 +55,11 @@ limitations of every technique, is in [`report/report.pdf`](report/report.pdf)
 (source: [`report/report.md`](report/report.md)). The deck is
 [`presentation/slides.pdf`](presentation/slides.pdf).
 
+**[docs/PIPELINE.md](docs/PIPELINE.md) walks through the whole project stage by stage** -
+the data, the degradation, every technique and why it is there, how the metrics are
+computed, how to rerun the experiments, and how to read the tables and figures. Start
+there if you are reading this repo for the first time.
+
 ---
 
 ## Dataset
