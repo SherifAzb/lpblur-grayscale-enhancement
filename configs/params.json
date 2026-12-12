@@ -1,0 +1,70 @@
+{
+  "_meta": {
+    "tuned_on": "the 100-pair tuning split only (results/metrics/dataset_subset.csv, split=tuning)",
+    "objective": "mean SSIM against the sharp reference",
+    "grid_file": "results/metrics/tuning_grid.csv",
+    "split_seed": 20261212
+  },
+  "params": {
+    "he": {},
+    "clahe": {
+      "clip_limit": 1.0,
+      "grid": [
+        4,
+        4
+      ]
+    },
+    "gamma": {
+      "gamma": 0.8
+    },
+    "gaussian": {
+      "sigma": 1.8
+    },
+    "median": {
+      "ksize": 5
+    },
+    "retinex": {
+      "gain": 0.8
+    },
+    "unsharp": {
+      "sigma": 0.8,
+      "amount": 0.5,
+      "threshold": 10.0
+    },
+    "wiener": {
+      "length": 8.0,
+      "angle": 0.0,
+      "K": 0.02
+    },
+    "rl_blind": {
+      "iters": 6
+    },
+    "wiener_blind": {
+      "K": 0.05
+    },
+    "gamma+clahe": {
+      "gamma": 0.8,
+      "clip_limit": 1.0,
+      "grid": [
+        4,
+        4
+      ]
+    },
+    "median+unsharp": {
+      "ksize": 5,
+      "sigma": 0.8,
+      "amount": 0.5,
+      "threshold": 10.0
+    },
+    "wiener+clahe": {
+      "K": 0.02,
+      "length": 8.0,
+      "angle": 0.0,
+      "clip_limit": 1.0,
+      "grid": [
+        4,
+        4
+      ]
+    }
+  }
+}
