@@ -10,6 +10,8 @@ Run locally:
 """
 from __future__ import annotations
 
+import base64
+import io
 import json
 import sys
 from pathlib import Path
@@ -154,10 +156,18 @@ def split_view(left: np.ndarray, right: np.ndarray, pct: int) -> np.ndarray:
 
 
 def card(title: str, image: np.ndarray, caption: str, best: bool = False) -> None:
+    """One self-contained card: title, picture and numbers in a single block."""
+    buf = io.BytesIO()
+    Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     cls = "card best" if best else "card"
-    st.markdown(f'<div class="{cls}"><h4>{title}</h4>', unsafe_allow_html=True)
-    st.image(image, clamp=True, width="stretch")
-    st.markdown(f'<div class="num">{caption}</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="{cls}"><h4>{title}</h4>'
+        f'<img src="data:image/png;base64,{b64}" alt="{title}" '
+        f'style="width:100%;display:block;border-radius:6px"/>'
+        f'<div class="num">{caption}</div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def main() -> None:
