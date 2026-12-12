@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-"""Interactive demo: one blurred plate, every method, with its metrics.
+"""Interactive demo for the LPBlur grayscale enhancement study.
 
-Run locally with:
+The app never tunes anything: it loads the frozen parameters from
+configs/params.json, which scripts/02_tune_parameters.py wrote from the 100-pair
+tuning split. Every number shown here therefore matches the report.
 
+Run locally:
     streamlit run app/streamlit_app.py
-
-The app reads configs/params.json, which is written by
-scripts/02_tune_parameters.py from the tuning split. There is no tuning here:
-the parameters are exactly the frozen ones used for the evaluation, so the
-numbers shown match the report.
-
-Data sources, in order:
-1. data/gray/blur + data/gray/sharp, if scripts/01_prepare_dataset.py has run
-   (pick any plate from the test split by name);
-2. otherwise, upload your own plate image - the app then shows every method and
-   the PSNR/SSIM/MSE against your upload, with no reference available for
-   enhancement (a reference is only used when it comes from a dataset pair).
 """
 from __future__ import annotations
 
@@ -28,153 +19,278 @@ import pandas as pd
 import streamlit as st
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[1]
+APP_DIR = Path(__file__).resolve().parent
+ROOT = APP_DIR.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from lpenhance.io_utils import rgb_to_gray                     # noqa: E402
-from lpenhance.methods import METHODS, apply_method             # noqa: E402
-from lpenhance.metrics import mae, mse, psnr, ssim, gradient_energy  # noqa: E402
+from lpenhance.io_utils import rgb_to_gray                      # noqa: E402
+from lpenhance.methods import METHODS, apply_method              # noqa: E402
+from lpenhance.metrics import gradient_energy, mae, mse, psnr, ssim  # noqa: E402
 
 PARAMS_PATH = ROOT / "configs" / "params.json"
-GRAY_BLUR = ROOT / "data" / "gray" / "blur"
-GRAY_SHARP = ROOT / "data" / "gray" / "sharp"
+SAMPLE_DIR = APP_DIR / "samples"
 PSF_PATH = ROOT / "results" / "metrics" / "psf_estimates.npz"
+ICON_PATH = APP_DIR / "icon.png"
 
-st.set_page_config(page_title="LPBlur grayscale enhancement", layout="wide")
+INK = "#0f172a"
+NAVY = "#1e3a5f"
+BLUE = "#2b6cb0"
+PAPER = "#f7fafc"
+MUTED = "#4a5568"
+
+# A curated default set: the ones that actually show something different.
+DEFAULT_METHODS = ["clahe", "gamma", "unsharp", "wiener", "wiener_blind", "rl_blind"]
+
+st.set_page_config(
+    page_title="LPBlur enhancement lab",
+    page_icon=str(ICON_PATH) if ICON_PATH.exists() else None,
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    f"""
+    <style>
+      .stApp {{ background: {PAPER}; }}
+      html, body, [class*="css"] {{ font-family: "Inter", "Helvetica Neue", Arial, sans-serif; }}
+      h1, h2, h3 {{ color: {INK}; letter-spacing: -0.01em; }}
+      .block-container {{ padding-top: 2.2rem; max-width: 1250px; }}
+      header[data-testid="stHeader"] {{ background: transparent; }}
+      #MainMenu, footer {{ visibility: hidden; }}
+      .eyebrow {{ text-transform: uppercase; letter-spacing: .14em; font-size: .68rem;
+                  color: {BLUE}; font-weight: 600; margin-bottom: .3rem; }}
+      .lede {{ color: {MUTED}; font-size: .95rem; max-width: 60rem; line-height: 1.5; }}
+      .card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+               padding: .7rem .8rem .55rem .8rem; margin-bottom: .6rem; }}
+      .card h4 {{ margin: 0 0 .35rem 0; font-size: .82rem; color: {NAVY}; font-weight: 600; }}
+      .card .num {{ font-variant-numeric: tabular-nums; font-size: .72rem; color: {MUTED}; }}
+      .best {{ border-color: {BLUE}; box-shadow: 0 0 0 1px {BLUE} inset; }}
+      .pill {{ display:inline-block; background:#e6effa; color:{NAVY}; border-radius: 999px;
+               padding: .1rem .5rem; font-size:.66rem; font-weight:600; letter-spacing:.02em; }}
+      .note {{ font-size:.8rem; color:{MUTED}; }}
+      div[data-testid="stSidebar"] {{ background: #ffffff; border-right: 1px solid #e2e8f0; }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
-@st.cache_data
-def load_params():
+@st.cache_data(show_spinner=False)
+def load_params() -> dict:
     if not PARAMS_PATH.exists():
         st.error("configs/params.json is missing. Run scripts/02_tune_parameters.py first.")
         st.stop()
     return json.loads(PARAMS_PATH.read_text())["params"]
 
 
-@st.cache_data
-def load_psfs():
+@st.cache_data(show_spinner=False)
+def load_psfs() -> dict:
     if not PSF_PATH.exists():
         return {}
     with np.load(PSF_PATH, allow_pickle=True) as z:
         return {k[4:]: z[k] for k in z.files if k.startswith("psf:")}
 
 
-def available_plates():
-    if not GRAY_BLUR.exists():
+@st.cache_data(show_spinner=False)
+def sample_list() -> list:
+    if not SAMPLE_DIR.exists():
         return []
-    return sorted(p.name for p in GRAY_BLUR.glob("*.png"))
+    return sorted(p.name for p in SAMPLE_DIR.glob("*.png") if not p.name.endswith("_sharp.png"))
 
 
-def as_gray(uploaded) -> np.ndarray:
-    img = Image.open(uploaded).convert("RGB")
-    return rgb_to_gray(np.asarray(img, dtype=np.uint8))
+@st.cache_data(show_spinner=False)
+def load_pair(name: str):
+    blur = np.asarray(Image.open(SAMPLE_DIR / name).convert("L"), dtype=np.uint8)
+    sharp_path = SAMPLE_DIR / name.replace(".png", "_sharp.png")
+    sharp = (np.asarray(Image.open(sharp_path).convert("L"), dtype=np.uint8)
+             if sharp_path.exists() else None)
+    return blur, sharp
 
 
-def metrics_row(ref, img):
+@st.cache_data(show_spinner=False)
+def run_method(name: str, method: str, image_bytes: bytes, shape: tuple) -> np.ndarray:
+    """Apply one method to one image. Cached on the image bytes and the method."""
+    img = np.frombuffer(image_bytes, dtype=np.uint8).reshape(shape)
+    params = dict(load_params()[method])
+    if method in ("rl_blind", "wiener_blind"):
+        params["psf"] = load_psfs().get(name) if name else None
+    return apply_method(method, img, params)
+
+
+def measure(ref: np.ndarray, img: np.ndarray) -> dict:
     return {
         "PSNR (dB)": round(psnr(ref, img), 2),
         "SSIM": round(ssim(ref, img), 4),
         "MSE": round(mse(ref, img), 1),
-        "MAE": round(mae(ref, img), 2),
-        "Edge energy": round(gradient_energy(img)),
+        "Edge energy": int(round(gradient_energy(img))),
     }
 
 
-def main():
-    st.title("Grayscale license plate enhancement - LPBlur")
-    st.caption(
-        "Every method below uses the frozen parameters from configs/params.json, "
-        "chosen on the 100-pair tuning split. Nothing is tuned here."
-    )
+def split_view(left: np.ndarray, right: np.ndarray, pct: int) -> np.ndarray:
+    """Left image on the left of a vertical cut, right image on the right."""
+    h, w = left.shape
+    cut = int(w * pct / 100.0)
+    out = np.concatenate([left[:, :cut], right[:, cut:]], axis=1)
+    out[:, max(0, cut - 1):cut + 1] = 255
+    return out
+
+
+def card(title: str, image: np.ndarray, caption: str, best: bool = False) -> None:
+    cls = "card best" if best else "card"
+    st.markdown(f'<div class="{cls}"><h4>{title}</h4>', unsafe_allow_html=True)
+    st.image(image, clamp=True, width="stretch")
+    st.markdown(f'<div class="num">{caption}</div></div>', unsafe_allow_html=True)
+
+
+def main() -> None:
     params = load_params()
-    psfs = load_psfs()
-    plates = available_plates()
+    samples = sample_list()
+
+    st.markdown('<div class="eyebrow">Image processing project</div>', unsafe_allow_html=True)
+    st.title("Can classical image processing rescue a blurred plate?")
+    st.markdown(
+        '<div class="lede">Thirteen grayscale methods, applied to real motion-blurred licence '
+        'plates from the LPBlur dataset and scored against the sharp reference that comes with '
+        'each one. Parameters are the frozen ones chosen on a held-out tuning split, so nothing '
+        'here is tuned to the image you are looking at.</div>',
+        unsafe_allow_html=True,
+    )
 
     with st.sidebar:
-        st.header("Plate")
-        source = "dataset"
-        if not plates:
-            st.info("No prepared dataset found, so upload a plate image.")
-            source = "upload"
-        else:
-            source = st.radio("Source", ["dataset", "upload"], horizontal=True)
-
-        blur = sharp = None
+        st.markdown('<div class="eyebrow">Plate</div>', unsafe_allow_html=True)
         name = None
-        if source == "dataset":
-            name = st.selectbox("Plate from the test split", plates)
-            blur = np.asarray(Image.open(GRAY_BLUR / name).convert("L"), dtype=np.uint8)
-            if (GRAY_SHARP / name).exists():
-                sharp = np.asarray(Image.open(GRAY_SHARP / name).convert("L"), dtype=np.uint8)
+        blur = sharp = None
+        if samples:
+            name = st.selectbox("From the test split", samples, index=0)
+            blur, sharp = load_pair(name)
         else:
-            up = st.file_uploader("Blurred plate image", type=["png", "jpg", "jpeg", "bmp"])
-            if up is not None:
-                blur = as_gray(up)
-        st.markdown("---")
-        st.caption(
-            "PSNR, SSIM and MSE are only shown when a sharp reference exists, "
-            "which means a dataset pair. Uploaded images get the enhanced "
-            "outputs and their edge energy."
+            st.caption("No bundled samples found. Upload a plate below.")
+        uploaded = st.file_uploader("Or upload a plate", type=["png", "jpg", "jpeg", "bmp"])
+        if uploaded is not None:
+            blur = rgb_to_gray(np.asarray(Image.open(uploaded).convert("RGB"), dtype=np.uint8))
+            sharp, name = None, None
+
+        st.markdown('<div class="eyebrow" style="margin-top:1.2rem">Methods</div>',
+                    unsafe_allow_html=True)
+        chosen = st.multiselect(
+            "Shown in the comparison",
+            options=list(METHODS),
+            default=DEFAULT_METHODS,
+            format_func=lambda m: METHODS[m]["label"],
         )
+        zoom = st.slider("Zoom", 1.0, 2.5, 1.0, 0.5,
+                         help="Crop to the middle of the plate and enlarge.")
 
     if blur is None:
+        st.info("Pick a plate from the list or upload one to begin.")
         st.stop()
 
-    psf = psfs.get(name) if name else None
-    results = {"Blurred input": blur}
-    for m in METHODS:
-        p = dict(params[m])
-        if m in ("rl_blind", "wiener_blind") and psf is not None:
-            p["psf"] = psf
-        results[METHODS[m]["label"]] = apply_method(m, blur, p)
-    if sharp is not None:
-        results["Sharp reference"] = sharp
+    key_bytes = blur.tobytes()
+    results = {"blurred": blur}
+    for m in chosen:
+        results[m] = run_method(name or "", m, key_bytes, blur.shape)
 
-    cols = st.columns([1, 1] if sharp is not None else [1])
-    with cols[0]:
-        st.subheader("Blurred input")
-        st.image(blur, clamp=True, width="stretch")
-    if sharp is not None:
-        with cols[1]:
-            st.subheader("Sharp reference")
-            st.image(sharp, clamp=True, width="stretch")
+    tab_compare, tab_metrics, tab_about = st.tabs(
+        ["Compare", "Metrics", "What the numbers mean"]
+    )
 
-    if sharp is not None:
-        st.subheader("Metrics against the sharp reference")
-        rows = []
-        for label, img in results.items():
-            if label == "Sharp reference":
-                continue
-            r = {"Method": label}
-            r.update(metrics_row(sharp, img))
-            rows.append(r)
-        df = pd.DataFrame(rows)
-        st.dataframe(df, width="stretch", hide_index=True)
-
-    st.subheader("Every method")
-    labels = [k for k in results if k not in ("Blurred input", "Sharp reference")]
-    ncol = 3
-    for start in range(0, len(labels), ncol):
-        cols = st.columns(ncol)
-        for c, label in zip(cols, labels[start:start + ncol]):
-            with c:
-                st.markdown(f"**{label}**")
-                st.image(results[label], clamp=True, width="stretch")
-                if sharp is not None:
-                    r = metrics_row(sharp, results[label])
-                    st.caption(
-                        f"PSNR {r['PSNR (dB)']} dB - SSIM {r['SSIM']} - MSE {r['MSE']}"
+    with tab_compare:
+        left, right = st.columns([1.05, 1])
+        with left:
+            st.markdown('<div class="eyebrow">Reference</div>', unsafe_allow_html=True)
+            if sharp is not None:
+                pct = st.slider("Reveal the sharp reference", 0, 100, 50,
+                                help="Drag to wipe between the blurred plate and its reference.")
+                st.image(split_view(blur, sharp, pct), clamp=True, width="stretch")
+                st.caption(f"Left of the line: blurred input. Right: sharp reference. {name}")
+            else:
+                st.image(blur, clamp=True, width="stretch")
+                st.caption("Uploaded image: there is no reference, so only the outputs are shown.")
+        with right:
+            st.markdown('<div class="eyebrow">What each method did</div>', unsafe_allow_html=True)
+            if sharp is not None:
+                rows = [{"Method": "Blurred input", **measure(sharp, blur)}]
+                for m in chosen:
+                    rows.append({"Method": METHODS[m]["label"], **measure(sharp, results[m])})
+                df = pd.DataFrame(rows)
+                best = df.iloc[1:]["SSIM"].idxmax() if len(df) > 1 else None
+                st.dataframe(df, hide_index=True, width="stretch",
+                             height=min(420, 40 + 35 * len(df)))
+                if best is not None:
+                    st.markdown(
+                        f'<span class="pill">Best structure</span> '
+                        f'<span class="note">{df.loc[best, "Method"]} keeps the most structure by '
+                        f'SSIM, at {df.loc[best, "SSIM"]:.4f} against '
+                        f'{df.loc[0, "SSIM"]:.4f} for the blurred input.</span>',
+                        unsafe_allow_html=True,
                     )
-                else:
-                    st.caption(f"Edge energy {round(gradient_energy(results[label]))}")
+            else:
+                st.markdown('<div class="note">Metrics need a reference image, so they appear '
+                            'for the bundled plates only.</div>', unsafe_allow_html=True)
 
-    with st.expander("What the numbers mean"):
+        st.markdown("---")
+        st.markdown('<div class="eyebrow">Every method, same plate</div>', unsafe_allow_html=True)
+        cols = st.columns(3)
+        for i, m in enumerate(chosen):
+            img = results[m]
+            if zoom > 1.0:
+                h, w = img.shape
+                ch, cw = int(h / zoom), int(w / zoom)
+                y0, x0 = (h - ch) // 2, (w - cw) // 2
+                img = img[y0:y0 + ch, x0:x0 + cw]
+            cap = (f"PSNR {psnr(sharp, results[m]):.2f} dB · SSIM {ssim(sharp, results[m]):.4f}"
+                   if sharp is not None else f"Edge energy {gradient_energy(results[m]):.0f}")
+            with cols[i % 3]:
+                card(METHODS[m]["label"], img, cap)
+
+    with tab_metrics:
+        st.markdown('<div class="eyebrow">All thirteen methods, 500 test plates</div>',
+                    unsafe_allow_html=True)
+        table_path = ROOT / "results" / "metrics" / "test_metrics.csv"
+        if not table_path.exists():
+            st.info("results/metrics/test_metrics.csv is not in this checkout.")
+        else:
+            df = pd.read_csv(table_path)
+            agg = (df.groupby("method")[["psnr", "ssim", "mse", "mae", "grad_energy"]]
+                     .mean().round({"psnr": 2, "ssim": 4, "mse": 1, "mae": 2, "grad_energy": 0}))
+            agg = agg.reset_index().rename(columns={
+                "method": "Method", "psnr": "PSNR (dB)", "ssim": "SSIM",
+                "mse": "MSE", "mae": "MAE", "grad_energy": "Edge energy"})
+            agg["Method"] = agg["Method"].map(
+                lambda m: "Blurred input" if m == "blurred" else METHODS.get(m, {}).get("label", m))
+            agg = agg.sort_values("PSNR (dB)", ascending=False)
+            st.dataframe(agg, hide_index=True, width="stretch",
+                         column_config={"PSNR (dB)": st.column_config.NumberColumn(format="%.2f")})
+            st.bar_chart(agg.set_index("Method")[["PSNR (dB)"]], height=320)
+            st.markdown(
+                '<div class="note">The blurred input is the row to beat, and almost nothing '
+                'beats it: the metrics reward staying close to the reference pixel by pixel, '
+                'and blur already is. Edge energy is the other axis, and it is where '
+                'deconvolution shows its work.</div>',
+                unsafe_allow_html=True,
+            )
+
+    with tab_about:
         st.markdown(
-            "The blurred input usually scores highest on PSNR and SSIM, because those "
-            "metrics reward staying close to the reference pixel by pixel and blur "
-            "preserves the local mean. Methods that change tone pay a large PSNR price "
-            "for a change of brightness rather than a loss of structure. See section 6 "
-            "of the report for the full argument."
+            """
+**PSNR** compares pixel values. Higher is better. It punishes any change of brightness,
+which is why the tone operators look worse than they feel.
+
+**SSIM** compares local structure. Higher is better, and closer to how the eye judges.
+
+**MSE** is the squared pixel error the other two are built from. Lower is better.
+
+**Edge energy** is how much sharp detail the image carries. The sharp references average
+3271, the blurred inputs 1086, so roughly two thirds of the edge content is gone before
+any method runs.
+
+The honest conclusion of the project: no classical method here beats the blurred input on
+PSNR or SSIM, because real motion blur with a different kernel per image is a convolution
+and a tone curve cannot undo a convolution. Wiener deconvolution with a blind per-image
+PSF does put the edge energy back (3104 against the reference's 3271), and it pays for
+that with ringing and about 1.5 dB. The full argument, with tables and figures, is in
+`report/report.pdf`.
+            """
         )
 
 
